@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
 import '../../../../core/constants/app_colors.dart';
@@ -14,12 +15,15 @@ import '../../models/flashcard_model.dart';
 
 /// Flashcard study session with flip and swipe gestures.
 class FlashcardStudyScreen extends ConsumerStatefulWidget {
-  const FlashcardStudyScreen({super.key});
+  const FlashcardStudyScreen({super.key, this.deckId});
+
+  final String? deckId;
 
   @override
   ConsumerState<FlashcardStudyScreen> createState() =>
       _FlashcardStudyScreenState();
 }
+
 
 class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen>
     with SingleTickerProviderStateMixin {
@@ -97,13 +101,14 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen>
         if (cards.isEmpty) {
           return Scaffold(
             appBar: LearnixAppBar(title: l10n.studyMode, showBack: true),
-            body: const EmptyState(
+            body: EmptyStateWidget(
               icon: Icons.style_outlined,
               title: 'No Flashcards',
               message: 'Add some flashcards to start studying.',
             ),
           );
         }
+
 
         final card = cards[_currentIndex];
 
@@ -231,7 +236,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen>
       ),
       error: (error, stack) => Scaffold(
         appBar: LearnixAppBar(title: l10n.studyMode, showBack: true),
-        body: ErrorState(
+        body: AppErrorWidget(
           message: error.toString(),
           onRetry: () => ref.refresh(flashcardsProvider),
         ),
@@ -239,6 +244,7 @@ class _FlashcardStudyScreenState extends ConsumerState<FlashcardStudyScreen>
     );
   }
 }
+
 
 
 class _CardFace extends StatelessWidget {

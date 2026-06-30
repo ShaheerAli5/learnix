@@ -32,7 +32,7 @@ class FlashcardsScreen extends ConsumerWidget {
       body: flashcardsAsync.when(
         data: (flashcards) {
           if (flashcards.isEmpty) {
-            return EmptyState(
+            return EmptyStateWidget(
               icon: Icons.style_outlined,
               title: 'No Flashcards Yet',
               message: 'Start by creating your first study flashcard.',
@@ -42,6 +42,7 @@ class FlashcardsScreen extends ConsumerWidget {
               },
             );
           }
+
 
           return ListView.separated(
             padding: const EdgeInsets.all(AppDimensions.spacingLg),

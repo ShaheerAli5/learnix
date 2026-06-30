@@ -11,6 +11,10 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/dialogs.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
+import '../../models/note_model.dart';
+import '../../repositories/notes_repository.dart';
+
 
 /// Create or edit a note with title, content, tags, and color label.
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -167,7 +171,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
           title: _isEditing ? l10n.edit : l10n.createNote,
           showBack: true,
         ),
-        body: _isLoading ? const SkeletonLoader(itemCount: 3) : const SizedBox.shrink(),
+        body: _isLoading ? SkeletonLoader(itemCount: 3) : const SizedBox.shrink(),
       );
     }
 
@@ -178,10 +182,11 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         actions: [
           if (_isEditing)
             IconButton(
-              tooltip: l10n.deleteNote,
+              tooltip: l10n.delete,
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
             ),
+
           IconButton(
             tooltip: l10n.pinNote,
             onPressed: () => setState(() => _isPinned = !_isPinned),

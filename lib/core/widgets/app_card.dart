@@ -9,6 +9,7 @@ class AppCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.padding,
     this.margin,
     this.color,
@@ -18,6 +19,7 @@ class AppCard extends StatelessWidget {
 
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final EdgeInsetsGeometry? padding;
   final EdgeInsetsGeometry? margin;
   final Color? color;
@@ -51,8 +53,10 @@ class AppCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
+          onLongPress: onLongPress,
           borderRadius: borderRadius ?? BorderRadius.circular(AppDimensions.radiusLg),
           child: Padding(
+
             padding: padding ?? const EdgeInsets.all(AppDimensions.spacingLg),
             child: child,
           ),

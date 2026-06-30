@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routes/route_names.dart';
+import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/app_bar_widget.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/dialogs.dart';
 

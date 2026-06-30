@@ -12,6 +12,7 @@ import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_outlined_button.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/secondary_button.dart';
 import '../../repositories/scanner_repository.dart';
 
 /// Preview scanned document with enhancement and export actions.

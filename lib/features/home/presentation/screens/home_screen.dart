@@ -16,6 +16,10 @@ import '../../../chat/models/chat_model.dart';
 import '../../../chat/repositories/chat_repository.dart';
 import '../../../notes/models/note_model.dart';
 import '../../../notes/repositories/notes_repository.dart';
+import '../../repositories/dashboard_repository.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
+import '../../../../core/widgets/state_widgets.dart';
+
 
 /// Dashboard home screen with study overview and quick actions.
 class HomeScreen extends ConsumerWidget {
@@ -79,7 +83,7 @@ class HomeScreen extends ConsumerWidget {
                                 goalMinutes: data['dailyGoal'] ?? 60,
                                 completedMinutes: data['completedMinutes'] ?? 0,
                               ),
-                              loading: () => const ShimmerBox(height: 160),
+                              loading: () => ShimmerBox(height: 160),
                               error: (_, __) => const SizedBox.shrink(),
                             ),
                             const SizedBox(height: AppDimensions.spacingXl),
@@ -99,9 +103,10 @@ class HomeScreen extends ConsumerWidget {
                               data: (data) => _ContinueLearningSection(
                                 courses: (data['activeCourses'] as List? ?? []),
                               ),
-                              loading: () => const ShimmerBox(height: 170),
+                              loading: () => ShimmerBox(height: 170),
                               error: (_, __) => const SizedBox.shrink(),
                             ),
+
 
                             const SizedBox(height: AppDimensions.spacingXl),
                             _SectionHeader(title: l10n.quickActions),

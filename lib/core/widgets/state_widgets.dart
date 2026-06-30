@@ -8,14 +8,15 @@ class EmptyStateWidget extends StatelessWidget {
   const EmptyStateWidget({
     super.key,
     required this.title,
-    this.subtitle,
+    this.message,
     this.icon = Icons.inbox_outlined,
     this.actionLabel,
     this.onAction,
-  });
+    String? subtitle, // Keep subtitle for backward compatibility if needed, but prioritize message
+  }) : message = message ?? subtitle;
 
   final String title;
-  final String? subtitle;
+  final String? message;
   final IconData icon;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -35,10 +36,10 @@ class EmptyStateWidget extends StatelessWidget {
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
-            if (subtitle != null) ...[
+            if (message != null) ...[
               const SizedBox(height: AppDimensions.spacingSm),
               Text(
-                subtitle!,
+                message!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -55,6 +56,9 @@ class EmptyStateWidget extends StatelessWidget {
     );
   }
 }
+
+/// Alias for EmptyStateWidget
+typedef EmptyState = EmptyStateWidget;
 
 /// Full-screen loading indicator.
 class LoadingWidget extends StatelessWidget {
@@ -115,3 +119,6 @@ class AppErrorWidget extends StatelessWidget {
     );
   }
 }
+
+/// Alias for AppErrorWidget
+typedef ErrorState = AppErrorWidget;

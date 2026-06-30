@@ -14,6 +14,8 @@ import '../../../../core/widgets/state_widgets.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
 import '../../models/chat_model.dart';
+import '../../repositories/chat_repository.dart';
+
 
 /// Premium Chat list with modern UI and smooth interactions.
 class ChatListScreen extends ConsumerStatefulWidget {

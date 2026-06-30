@@ -12,8 +12,9 @@ import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
 
 import '../../providers/profile_provider.dart';
-import '../repositories/profile_repository.dart';
+import '../../repositories/profile_repository.dart';
 import '../../../authentication/providers/auth_provider.dart';
+
 
 /// Edit profile form screen.
 class EditProfileScreen extends ConsumerStatefulWidget {

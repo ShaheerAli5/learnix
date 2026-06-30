@@ -412,6 +412,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeBack => 'Welcome back';
 
   @override
+  String get loginSuccessful => 'Login Successful';
+
+  @override
   String get createAccount => 'Create your account';
 
   @override
