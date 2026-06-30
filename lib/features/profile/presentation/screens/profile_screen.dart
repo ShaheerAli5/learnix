@@ -190,7 +190,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ],
               ),
-              loading: () => const ShimmerBlock(height: 100),
+              loading: () => const ShimmerBox(height: 100),
               error: (_, __) => const SizedBox.shrink(),
             ),
 

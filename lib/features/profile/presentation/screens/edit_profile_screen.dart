@@ -11,6 +11,10 @@ import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
 
+import '../../providers/profile_provider.dart';
+import '../repositories/profile_repository.dart';
+import '../../../authentication/providers/auth_provider.dart';
+
 /// Edit profile form screen.
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -47,18 +51,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    try {
+      await ref.read(profileRepositoryProvider).updateProfile({
+        'name': _nameController.text,
+        'email': _emailController.text,
+        'education': _educationController.text,
+      });
+      // Optionally refresh auth state to get updated user
+      await ref.read(authProvider.notifier).checkAuthStatus();
 
-    if (mounted) {
-      setState(() => _isSaving = false);
-      FeedbackManager.showSuccess(
-        context,
-        title: 'Profile Updated',
-        message: 'Your profile changes have been saved.',
-        onConfirm: () => context.pop(),
-      );
+      if (mounted) {
+        FeedbackManager.showSuccess(
+          context,
+          title: 'Profile Updated',
+          message: 'Your profile changes have been saved.',
+          onConfirm: () => context.pop(),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        context.showSnack('Failed to update profile: $e', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
     }
   }
+
 
   @override
   Widget build(BuildContext context) {

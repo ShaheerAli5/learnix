@@ -79,7 +79,7 @@ class HomeScreen extends ConsumerWidget {
                                 goalMinutes: data['dailyGoal'] ?? 60,
                                 completedMinutes: data['completedMinutes'] ?? 0,
                               ),
-                              loading: () => const ShimmerBlock(height: 160),
+                              loading: () => const ShimmerBox(height: 160),
                               error: (_, __) => const SizedBox.shrink(),
                             ),
                             const SizedBox(height: AppDimensions.spacingXl),
@@ -99,9 +99,10 @@ class HomeScreen extends ConsumerWidget {
                               data: (data) => _ContinueLearningSection(
                                 courses: (data['activeCourses'] as List? ?? []),
                               ),
-                              loading: () => const ShimmerBlock(height: 170),
+                              loading: () => const ShimmerBox(height: 170),
                               error: (_, __) => const SizedBox.shrink(),
                             ),
+
                             const SizedBox(height: AppDimensions.spacingXl),
                             _SectionHeader(title: l10n.quickActions),
                             const SizedBox(height: AppDimensions.spacingMd),

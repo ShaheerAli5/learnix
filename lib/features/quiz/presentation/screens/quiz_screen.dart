@@ -147,7 +147,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                   },
                 );
               },
-              loading: () => const ShimmerList(),
+              loading: () => const SkeletonLoader(),
               error: (error, stack) => ErrorState(
                 message: error.toString(),
                 onRetry: () => ref.refresh(quizCategoriesProvider),
