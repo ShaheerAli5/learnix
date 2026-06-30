@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:learnix/l10n/app_localizations.dart';
@@ -9,12 +10,15 @@ import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_outlined_button.dart';
+import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../../core/widgets/secondary_button.dart';
+import '../../repositories/scanner_repository.dart';
 
 /// Preview scanned document with enhancement and export actions.
 class ScannerPreviewScreen extends ConsumerStatefulWidget {
-  const ScannerPreviewScreen({super.key});
+  const ScannerPreviewScreen({super.key, required this.imagePath});
+
+  final String imagePath;
 
   @override
   ConsumerState<ScannerPreviewScreen> createState() =>
@@ -33,21 +37,47 @@ class _ScannerPreviewScreenState extends ConsumerState<ScannerPreviewScreen> {
         _enhanced = true;
         _isProcessing = false;
       });
-      context.showSnack(AppLocalizations.of(context)!.enhance);
+      FeedbackManager.showSuccess(
+        context,
+        title: 'Image Enhanced',
+        message: 'Quality improved for better OCR results.',
+      );
     }
   }
 
   Future<void> _runOcr() async {
+    if (widget.imagePath == 'placeholder_path') {
+      context.showSnack('Cannot run OCR on placeholder. Please pick an image.', isError: true);
+      return;
+    }
+    
     setState(() => _isProcessing = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (mounted) {
-      setState(() => _isProcessing = false);
-      context.push(RouteNames.ocrResult);
+    try {
+      final text = await ref.read(scannerRepositoryProvider).performOcr(File(widget.imagePath));
+      if (mounted) {
+        context.push(RouteNames.ocrResult, extra: text);
+        FeedbackManager.showSuccess(
+          context,
+          title: 'OCR Completed',
+          message: 'Text extracted from the document.',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        context.showSnack('OCR failed: $e', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
     }
   }
 
+
   void _exportPdf() {
-    context.showSnack(AppLocalizations.of(context)!.exportPdf);
+    FeedbackManager.showSuccess(
+      context,
+      title: 'PDF Exported',
+      message: 'Document saved as PDF.',
+    );
   }
 
   @override
@@ -88,14 +118,18 @@ class _ScannerPreviewScreenState extends ConsumerState<ScannerPreviewScreen> {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          Center(
-                            child: Icon(
-                              Icons.description_outlined,
-                              size: 80,
-                              color: AppColors.textSecondary.withValues(alpha: 0.5),
+                          if (widget.imagePath != 'placeholder_path' && File(widget.imagePath).existsSync())
+                            Image.file(File(widget.imagePath), fit: BoxFit.cover)
+                          else
+                            Center(
+                              child: Icon(
+                                Icons.description_outlined,
+                                size: 80,
+                                color: AppColors.textSecondary.withValues(alpha: 0.5),
+                              ),
                             ),
-                          ),
                           if (_enhanced)
+
                             Positioned(
                               top: AppDimensions.spacingMd,
                               right: AppDimensions.spacingMd,

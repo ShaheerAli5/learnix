@@ -5,7 +5,7 @@ import 'package:learnix/core/constants/app_constants.dart';
 import 'package:learnix/core/constants/app_dimensions.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
-/// Splash screen with animated branding. Navigation is handled by router redirect.
+/// Premium Splash screen with elegant animated branding.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -27,10 +27,10 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: AppConstants.splashDuration,
+      duration: const Duration(milliseconds: 2500),
     );
 
-    _logoScale = Tween<double>(begin: 0.6, end: 1.0).animate(
+    _logoScale = Tween<double>(begin: 0.7, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.0, 0.5, curve: Curves.easeOutBack),
@@ -49,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen>
       ),
     );
     _titleSlide = Tween<Offset>(
-      begin: const Offset(0, 0.3),
+      begin: const Offset(0, 0.2),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -60,7 +60,7 @@ class _SplashScreenState extends State<SplashScreen>
     _taglineOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
-        curve: const Interval(0.5, 1.0, curve: Curves.easeOut),
+        curve: const Interval(0.5, 0.9, curve: Curves.easeOut),
       ),
     );
 
@@ -79,94 +79,129 @@ class _SplashScreenState extends State<SplashScreen>
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppColors.background,
-              Color(0xFFEFF6FF),
-            ],
-          ),
+      body: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: AppColors.background,
         ),
-        child: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _logoOpacity.value,
-                      child: Transform.scale(
-                        scale: _logoScale.value,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: const _GradientLogo(size: 112),
-                ),
-                const SizedBox(height: AppDimensions.spacingXxl),
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _titleOpacity.value,
-                      child: SlideTransition(
-                        position: _titleSlide,
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: Text(
-                    l10n.appName,
-                    style: textTheme.headlineLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                      letterSpacing: -0.5,
+        child: Stack(
+          children: [
+            // Decorative background elements
+            Positioned(
+              top: -100,
+              right: -50,
+              child: _CircleBlob(
+                color: AppColors.primary.withValues(alpha: 0.05),
+                size: 300,
+              ),
+            ),
+            Positioned(
+              bottom: -50,
+              left: -100,
+              child: _CircleBlob(
+                color: AppColors.secondary.withValues(alpha: 0.05),
+                size: 400,
+              ),
+            ),
+            SafeArea(
+              child: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        return Opacity(
+                          opacity: _logoOpacity.value,
+                          child: Transform.scale(
+                            scale: _logoScale.value,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: const _GradientLogo(size: 130),
                     ),
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingMd),
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, child) {
-                    return Opacity(
-                      opacity: _taglineOpacity.value,
-                      child: child,
-                    );
-                  },
-                  child: Text(
-                    l10n.appTagline,
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacing3xl),
-                AnimatedBuilder(
-                  animation: _taglineOpacity,
-                  builder: (context, _) {
-                    return Opacity(
-                      opacity: _taglineOpacity.value,
-                      child: const SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: AppColors.primary,
+                    const SizedBox(height: AppDimensions.spacingXxl),
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        return Opacity(
+                          opacity: _titleOpacity.value,
+                          child: SlideTransition(
+                            position: _titleSlide,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Text(
+                        l10n.appName,
+                        style: textTheme.displaySmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                          letterSpacing: -1.5,
                         ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(height: AppDimensions.spacingSm),
+                    AnimatedBuilder(
+                      animation: _controller,
+                      builder: (context, child) {
+                        return Opacity(
+                          opacity: _taglineOpacity.value,
+                          child: child,
+                        );
+                      },
+                      child: Text(
+                        l10n.appTagline,
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: AppColors.textSecondary,
+                          letterSpacing: 0.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    const SizedBox(height: 100),
+                    AnimatedBuilder(
+                      animation: _taglineOpacity,
+                      builder: (context, _) {
+                        return Opacity(
+                          opacity: _taglineOpacity.value,
+                          child: const SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _CircleBlob extends StatelessWidget {
+  const _CircleBlob({required this.color, required this.size});
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
       ),
     );
   }
@@ -183,25 +218,21 @@ class _GradientLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
+            color: AppColors.primary.withValues(alpha: 0.2),
             blurRadius: 32,
             offset: const Offset(0, 12),
           ),
         ],
       ),
-      child: Center(
-        child: Text(
-          'L',
-          style: TextStyle(
-            fontSize: size * 0.45,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-            height: 1,
-          ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+        child: Image.asset(
+          'assets/images/logo.png',
+          fit: BoxFit.cover,
         ),
       ),
     );

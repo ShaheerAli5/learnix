@@ -4,7 +4,7 @@ abstract final class AppConstants {
   static const String appTagline = 'Learn Smarter with AI';
   static const String packageName = 'com.learnix.app';
 
-  static const String baseUrl = 'https://api.learnix.app/v1';
+  static const String baseUrl = 'https://api.learnix.com/api/v1';
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);
   static const Duration splashDuration = Duration(seconds: 2);

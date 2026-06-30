@@ -6,50 +6,14 @@ import 'package:intl/intl.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
+import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
 import '../../models/notification_model.dart';
+import '../../providers/notification_provider.dart';
+
+import '../../../../core/widgets/feedback_widgets.dart';
 
 enum _NotificationFilter { all, unread, read }
-
-final _mockNotifications = [
-  NotificationModel(
-    id: '1',
-    title: 'Study reminder',
-    body: 'You have 2 tasks due today. Keep your streak going!',
-    createdAt: DateTime(2026, 6, 30, 8, 0),
-    type: 'reminder',
-  ),
-  NotificationModel(
-    id: '2',
-    title: 'Quiz completed',
-    body: 'Great job! You scored 80% on Biology Quiz.',
-    createdAt: DateTime(2026, 6, 29, 16, 30),
-    isRead: true,
-    type: 'achievement',
-  ),
-  NotificationModel(
-    id: '3',
-    title: 'New flashcards ready',
-    body: 'AI generated 12 flashcards from your scanned notes.',
-    createdAt: DateTime(2026, 6, 29, 10, 15),
-    type: 'content',
-  ),
-  NotificationModel(
-    id: '4',
-    title: 'Premium offer',
-    body: 'Unlock unlimited AI chats — 30% off yearly plan this week.',
-    createdAt: DateTime(2026, 6, 28, 9, 0),
-    isRead: true,
-    type: 'promo',
-  ),
-  NotificationModel(
-    id: '5',
-    title: 'Pomodoro complete',
-    body: 'Focus session finished. Take a 5-minute break.',
-    createdAt: DateTime(2026, 6, 28, 14, 45),
-    isRead: true,
-    type: 'reminder',
-  ),
-];
 
 /// Notifications list with read/unread filtering.
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -62,33 +26,16 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   _NotificationFilter _filter = _NotificationFilter.all;
-  late List<NotificationModel> _notifications = List.of(_mockNotifications);
 
-  List<NotificationModel> get _filtered {
-    return switch (_filter) {
-      _NotificationFilter.all => _notifications,
-      _NotificationFilter.unread =>
-        _notifications.where((n) => !n.isRead).toList(),
-      _NotificationFilter.read =>
-        _notifications.where((n) => n.isRead).toList(),
-    };
-  }
-
-  void _markAllRead() {
-    setState(() {
-      _notifications =
-          _notifications.map((n) => n.copyWith(isRead: true)).toList();
-    });
+  void _markAllRead() async {
+    await ref.read(notificationProvider.notifier).markAllAsRead();
+    if (mounted) {
+      FeedbackManager.showSuccess(context, title: 'All Caught Up!', message: 'All notifications marked as read.');
+    }
   }
 
   void _toggleRead(String id) {
-    setState(() {
-      _notifications = _notifications
-          .map(
-            (n) => n.id == id ? n.copyWith(isRead: !n.isRead) : n,
-          )
-          .toList();
-    });
+    ref.read(notificationProvider.notifier).markAsRead(id);
   }
 
   IconData _iconForType(String type) => switch (type) {
@@ -110,87 +57,113 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final items = _filtered;
-    final unreadCount = _notifications.where((n) => !n.isRead).length;
+    final notificationsAsync = ref.watch(notificationProvider);
 
     return Scaffold(
       appBar: LearnixAppBar(
         title: l10n.notifications,
         showBack: true,
         actions: [
-          if (unreadCount > 0)
-            TextButton(
-              onPressed: _markAllRead,
-              child: Text(l10n.markAllRead),
-            ),
+          notificationsAsync.when(
+            data: (notifications) {
+              final unreadCount = notifications.where((n) => !n.isRead).length;
+              if (unreadCount > 0) {
+                return TextButton(
+                  onPressed: _markAllRead,
+                  child: Text(l10n.markAllRead),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+            loading: () => const SizedBox.shrink(),
+            error: (_, __) => const SizedBox.shrink(),
+          ),
         ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.spacingLg,
-              AppDimensions.spacingMd,
-              AppDimensions.spacingLg,
-              0,
-            ),
-            child: Row(
-              children: [
-                _FilterChip(
-                  label: l10n.filterAll,
-                  count: _notifications.length,
-                  selected: _filter == _NotificationFilter.all,
-                  onTap: () => setState(() => _filter = _NotificationFilter.all),
+      body: notificationsAsync.when(
+        data: (notifications) {
+          final unreadCount = notifications.where((n) => !n.isRead).length;
+          final items = switch (_filter) {
+            _NotificationFilter.all => notifications,
+            _NotificationFilter.unread =>
+              notifications.where((n) => !n.isRead).toList(),
+            _NotificationFilter.read =>
+              notifications.where((n) => n.isRead).toList(),
+          };
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppDimensions.spacingLg,
+                  AppDimensions.spacingMd,
+                  AppDimensions.spacingLg,
+                  0,
                 ),
-                const SizedBox(width: AppDimensions.spacingSm),
-                _FilterChip(
-                  label: l10n.unread,
-                  count: unreadCount,
-                  selected: _filter == _NotificationFilter.unread,
-                  onTap: () =>
-                      setState(() => _filter = _NotificationFilter.unread),
-                ),
-                const SizedBox(width: AppDimensions.spacingSm),
-                _FilterChip(
-                  label: l10n.read,
-                  count: _notifications.length - unreadCount,
-                  selected: _filter == _NotificationFilter.read,
-                  onTap: () => setState(() => _filter = _NotificationFilter.read),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: items.isEmpty
-                ? Center(
-                    child: Text(
-                      l10n.emptyStateTitle,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
+                child: Row(
+                  children: [
+                    _FilterChip(
+                      label: l10n.filterAll,
+                      count: notifications.length,
+                      selected: _filter == _NotificationFilter.all,
+                      onTap: () => setState(() => _filter = _NotificationFilter.all),
                     ),
-                  )
-                : ListView.separated(
-                    padding: const EdgeInsets.all(AppDimensions.spacingLg),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(height: AppDimensions.spacingSm),
-                    itemBuilder: (context, index) {
-                      final notification = items[index];
-                      return _NotificationTile(
-                        notification: notification,
-                        icon: _iconForType(notification.type),
-                        color: _colorForType(notification.type),
-                        onTap: () => _toggleRead(notification.id),
-                      );
-                    },
-                  ),
-          ),
-        ],
+                    const SizedBox(width: AppDimensions.spacingSm),
+                    _FilterChip(
+                      label: l10n.unread,
+                      count: unreadCount,
+                      selected: _filter == _NotificationFilter.unread,
+                      onTap: () =>
+                          setState(() => _filter = _NotificationFilter.unread),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingSm),
+                    _FilterChip(
+                      label: l10n.read,
+                      count: notifications.length - unreadCount,
+                      selected: _filter == _NotificationFilter.read,
+                      onTap: () => setState(() => _filter = _NotificationFilter.read),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: items.isEmpty
+                    ? EmptyState(
+                        icon: Icons.notifications_off_outlined,
+                        title: 'No Notifications',
+                        message: _filter == _NotificationFilter.all
+                            ? 'You are all caught up! No new notifications.'
+                            : 'No notifications found for this filter.',
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(AppDimensions.spacingLg),
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: AppDimensions.spacingSm),
+                        itemBuilder: (context, index) {
+                          final notification = items[index];
+                          return _NotificationTile(
+                            notification: notification,
+                            icon: _iconForType(notification.type),
+                            color: _colorForType(notification.type),
+                            onTap: () => _toggleRead(notification.id),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          );
+        },
+        loading: () => const SkeletonLoader(),
+        error: (error, stack) => ErrorState(
+          message: error.toString(),
+          onRetry: () => ref.read(notificationProvider.notifier).fetchNotifications(),
+        ),
       ),
     );
   }
 }
+
 
 class _FilterChip extends StatelessWidget {
   const _FilterChip({

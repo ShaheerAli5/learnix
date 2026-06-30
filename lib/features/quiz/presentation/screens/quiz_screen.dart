@@ -9,52 +9,10 @@ import '../../../../core/routes/route_names.dart';
 import '../../../../core/utils/responsive_utils.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
 import '../../models/quiz_model.dart';
-
-const _mockCategories = [
-  QuizCategoryModel(
-    id: 'biology',
-    name: 'Biology',
-    icon: 'science',
-    questionCount: 20,
-    difficulty: 'easy',
-  ),
-  QuizCategoryModel(
-    id: 'chemistry',
-    name: 'Chemistry',
-    icon: 'biotech',
-    questionCount: 15,
-    difficulty: 'medium',
-  ),
-  QuizCategoryModel(
-    id: 'physics',
-    name: 'Physics',
-    icon: 'bolt',
-    questionCount: 18,
-    difficulty: 'hard',
-  ),
-  QuizCategoryModel(
-    id: 'math',
-    name: 'Mathematics',
-    icon: 'calculate',
-    questionCount: 25,
-    difficulty: 'medium',
-  ),
-  QuizCategoryModel(
-    id: 'history',
-    name: 'History',
-    icon: 'history_edu',
-    questionCount: 12,
-    difficulty: 'easy',
-  ),
-  QuizCategoryModel(
-    id: 'cs',
-    name: 'Computer Science',
-    icon: 'computer',
-    questionCount: 22,
-    difficulty: 'hard',
-  ),
-];
+import '../../providers/quiz_provider.dart';
 
 enum QuizDifficulty { all, easy, medium, hard }
 
@@ -69,12 +27,6 @@ class QuizScreen extends ConsumerStatefulWidget {
 class _QuizScreenState extends ConsumerState<QuizScreen> {
   QuizDifficulty _difficulty = QuizDifficulty.all;
   String? _selectedCategoryId;
-
-  List<QuizCategoryModel> get _filtered {
-    if (_difficulty == QuizDifficulty.all) return _mockCategories;
-    final key = _difficulty.name;
-    return _mockCategories.where((c) => c.difficulty == key).toList();
-  }
 
   IconData _iconFor(String icon) => switch (icon) {
         'science' => Icons.science_outlined,
@@ -92,7 +44,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final categories = _filtered;
+    final categoriesAsync = ref.watch(quizCategoriesProvider);
 
     return Scaffold(
       appBar: LearnixAppBar(title: l10n.quiz, showBack: true),
@@ -154,40 +106,53 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             ),
           ),
           Expanded(
-            child: categories.isEmpty
-                ? Center(
-                    child: Text(
-                      l10n.noResults,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                    ),
-                  )
-                : GridView.builder(
-                    padding: ResponsiveUtils.pagePadding(context).copyWith(
-                      bottom: AppDimensions.spacingXxl,
-                    ),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: ResponsiveUtils.gridCrossAxisCount(context),
-                      mainAxisSpacing: AppDimensions.spacingMd,
-                      crossAxisSpacing: AppDimensions.spacingMd,
-                      childAspectRatio: 0.95,
-                    ),
-                    itemCount: categories.length,
-                    itemBuilder: (context, index) {
-                      final category = categories[index];
-                      final isSelected = _selectedCategoryId == category.id;
-                      return _CategoryCard(
-                        category: category,
-                        icon: _iconFor(category.icon),
-                        color: _colorFor(index),
-                        isSelected: isSelected,
-                        onTap: () => setState(
-                          () => _selectedCategoryId = category.id,
-                        ),
-                      );
-                    },
+            child: categoriesAsync.when(
+              data: (categories) {
+                final filtered = categories.where((c) {
+                  if (_difficulty == QuizDifficulty.all) return true;
+                  return c.difficulty == _difficulty.name;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.quiz_outlined,
+                    title: 'No Quizzes Found',
+                    message: 'No quizzes match your selected difficulty.',
+                  );
+                }
+
+                return GridView.builder(
+                  padding: ResponsiveUtils.pagePadding(context).copyWith(
+                    bottom: AppDimensions.spacingXxl,
                   ),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: ResponsiveUtils.gridCrossAxisCount(context),
+                    mainAxisSpacing: AppDimensions.spacingMd,
+                    crossAxisSpacing: AppDimensions.spacingMd,
+                    childAspectRatio: 0.95,
+                  ),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final category = filtered[index];
+                    final isSelected = _selectedCategoryId == category.id;
+                    return _CategoryCard(
+                      category: category,
+                      icon: _iconFor(category.icon),
+                      color: _colorFor(index),
+                      isSelected: isSelected,
+                      onTap: () => setState(
+                        () => _selectedCategoryId = category.id,
+                      ),
+                    );
+                  },
+                );
+              },
+              loading: () => const ShimmerList(),
+              error: (error, stack) => ErrorState(
+                message: error.toString(),
+                onRetry: () => ref.refresh(quizCategoriesProvider),
+              ),
+            ),
           ),
         ],
       ),
@@ -199,13 +164,17 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             icon: Icons.play_arrow,
             onPressed: _selectedCategoryId == null
                 ? null
-                : () => context.push(RouteNames.quizSession),
+                : () => context.push(
+                      RouteNames.quizSession,
+                      extra: _selectedCategoryId,
+                    ),
           ),
         ),
       ),
     );
   }
 }
+
 
 class _DifficultyChip extends StatelessWidget {
   const _DifficultyChip({

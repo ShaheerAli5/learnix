@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/constants/app_constants.dart';
+import 'core/network/api_client.dart';
 import 'core/providers/storage_providers.dart';
 import 'core/routes/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -14,6 +17,10 @@ import 'l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
 
   final prefs = await SharedPreferences.getInstance();
 
@@ -36,6 +43,13 @@ class LearnixApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     final authState = ref.watch(authProvider);
     final themeMode = ref.watch(themeModeProvider.notifier).materialThemeMode;
+
+    ref.listen<bool>(forceLogoutProvider, (previous, next) {
+      if (next) {
+        ref.read(authProvider.notifier).logout();
+        ref.read(forceLogoutProvider.notifier).state = false;
+      }
+    });
 
     return ScreenUtilInit(
       designSize: const Size(390, 844),

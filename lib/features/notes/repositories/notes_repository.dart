@@ -1,65 +1,59 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
 import '../models/note_model.dart';
 
-/// Notes repository with mock offline-capable data.
+/// Notes repository using Learnix API.
 class NotesRepository {
-  final List<NoteModel> _notes = [
-    NoteModel(
-      id: '1',
-      title: 'Physics Formulas',
-      content: 'F = ma\nE = mc²',
-      updatedAt: DateTime.now().subtract(const Duration(hours: 3)),
-      isPinned: true,
-      tags: ['physics', 'exam'],
-      colorValue: AppColors.primary.toARGB32(),
-    ),
-    NoteModel(
-      id: '2',
-      title: 'Biology Notes',
-      content: 'Cell structure and function...',
-      updatedAt: DateTime.now().subtract(const Duration(days: 2)),
-      isFavorite: true,
-      tags: ['biology'],
-      colorValue: AppColors.accent.toARGB32(),
-    ),
-  ];
+  NotesRepository(this._apiClient);
+
+  final ApiClient _apiClient;
 
   Future<List<NoteModel>> getNotes() async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    return List.from(_notes)
-      ..sort((a, b) {
-        if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-        return b.updatedAt.compareTo(a.updatedAt);
-      });
+    final response = await _apiClient.get<Map<String, dynamic>>('/notes');
+    final data = response.data!['data'] as List;
+    return data.map((e) => NoteModel.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<NoteModel?> getNote(String id) async {
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    try {
-      return _notes.firstWhere((n) => n.id == id);
-    } catch (_) {
-      return null;
-    }
+    final response = await _apiClient.get<Map<String, dynamic>>('/notes/$id');
+    return NoteModel.fromJson(response.data!['data'] as Map<String, dynamic>);
   }
 
   Future<NoteModel> saveNote(NoteModel note) async {
-    final index = _notes.indexWhere((n) => n.id == note.id);
-    if (index >= 0) {
-      _notes[index] = note.copyWith(updatedAt: DateTime.now());
-      return _notes[index];
+    if (note.id.startsWith('new_') || note.id.isEmpty) {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/notes',
+        data: note.toJson()..remove('id'),
+      );
+      return NoteModel.fromJson(response.data!['data'] as Map<String, dynamic>);
+    } else {
+      final response = await _apiClient.put<Map<String, dynamic>>(
+        '/notes/${note.id}',
+        data: note.toJson(),
+      );
+      return NoteModel.fromJson(response.data!['data'] as Map<String, dynamic>);
     }
-    _notes.insert(0, note.copyWith(updatedAt: DateTime.now()));
-    return _notes.first;
   }
 
   Future<void> deleteNote(String id) async {
-    _notes.removeWhere((n) => n.id == id);
+    await _apiClient.delete<void>('/notes/$id');
+  }
+
+  Future<NoteModel> toggleFavorite(String id) async {
+    final response = await _apiClient.put<Map<String, dynamic>>('/notes/$id/favorite');
+    return NoteModel.fromJson(response.data!['data'] as Map<String, dynamic>);
+  }
+
+  Future<NoteModel> togglePin(String id) async {
+    final response = await _apiClient.put<Map<String, dynamic>>('/notes/$id/pin');
+    return NoteModel.fromJson(response.data!['data'] as Map<String, dynamic>);
   }
 }
 
-final notesRepositoryProvider = Provider<NotesRepository>((ref) => NotesRepository());
+final notesRepositoryProvider = Provider<NotesRepository>((ref) {
+  return NotesRepository(ref.watch(apiClientProvider));
+});
 
 final notesProvider = FutureProvider<List<NoteModel>>((ref) async {
   return ref.watch(notesRepositoryProvider).getNotes();

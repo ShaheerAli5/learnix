@@ -10,6 +10,7 @@ import 'package:learnix/core/utils/responsive_utils.dart';
 import 'package:learnix/core/utils/validators.dart';
 import 'package:learnix/core/widgets/app_text_field.dart';
 import 'package:learnix/core/widgets/primary_button.dart';
+import 'package:learnix/core/widgets/feedback_widgets.dart';
 import 'package:learnix/features/authentication/providers/auth_provider.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
@@ -42,9 +43,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _register() async {
     if (!_acceptedTerms) {
-      context.showSnack(
-        AppLocalizations.of(context)!.termsAndConditions,
-        isError: true,
+      FeedbackManager.showError(
+        context,
+        title: 'Terms Required',
+        message: 'Please accept the terms and conditions to proceed.',
       );
       return;
     }
@@ -56,11 +58,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             _emailController.text.trim(),
             _passwordController.text,
           );
-    } catch (_) {
       if (mounted) {
-        context.showSnack(
-          AppLocalizations.of(context)!.somethingWentWrong,
-          isError: true,
+        FeedbackManager.showSuccess(
+          context,
+          title: 'Registration Successful',
+          message: 'Welcome to Learnix! Your account has been created.',
+          onConfirm: () => context.go(RouteNames.home),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        FeedbackManager.showError(
+          context,
+          title: 'Registration Failed',
+          message: e.toString(),
         );
       }
     }
@@ -248,24 +259,21 @@ class _AuthHeader extends StatelessWidget {
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
             boxShadow: [
               BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.25),
+                color: AppColors.primary.withValues(alpha: 0.15),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: const Center(
-            child: Text(
-              'L',
-              style: TextStyle(
-                fontSize: 36,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-              ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+            child: Image.asset(
+              'assets/images/logo.png',
+              fit: BoxFit.cover,
             ),
           ),
         ),

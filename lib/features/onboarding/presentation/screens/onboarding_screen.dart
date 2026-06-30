@@ -6,6 +6,7 @@ import 'package:learnix/core/constants/app_dimensions.dart';
 import 'package:learnix/core/utils/responsive_utils.dart';
 import 'package:learnix/core/widgets/app_outlined_button.dart';
 import 'package:learnix/core/widgets/primary_button.dart';
+import 'package:learnix/core/widgets/feedback_widgets.dart';
 import 'package:learnix/features/authentication/providers/auth_provider.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
@@ -15,15 +16,17 @@ class _OnboardingPage {
     required this.title,
     required this.description,
     required this.color,
+    required this.secondaryColor,
   });
 
   final IconData icon;
   final String title;
   final String description;
   final Color color;
+  final Color secondaryColor;
 }
 
-/// Three-step onboarding flow before first login.
+/// Premium three-step onboarding flow with animated transitions and modern UI.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -41,18 +44,21 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           title: l10n.onboardingTitle1,
           description: l10n.onboardingDesc1,
           color: AppColors.primary,
+          secondaryColor: AppColors.secondary,
         ),
         _OnboardingPage(
-          icon: Icons.document_scanner_outlined,
+          icon: Icons.document_scanner_rounded,
           title: l10n.onboardingTitle2,
           description: l10n.onboardingDesc2,
           color: AppColors.secondary,
+          secondaryColor: AppColors.primary,
         ),
         _OnboardingPage(
-          icon: Icons.quiz_outlined,
+          icon: Icons.quiz_rounded,
           title: l10n.onboardingTitle3,
           description: l10n.onboardingDesc3,
           color: AppColors.accent,
+          secondaryColor: AppColors.primary,
         ),
       ];
 
@@ -60,6 +66,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _completeOnboarding() async {
     await ref.read(authProvider.notifier).completeOnboarding();
+    if (mounted) {
+      FeedbackManager.showSuccess(
+        context,
+        title: 'Welcome to Learnix!',
+        message: 'Let\'s start your AI-powered learning journey.',
+      );
+    }
   }
 
   void _onSkip() => _completeOnboarding();
@@ -70,8 +83,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       return;
     }
     _pageController.nextPage(
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutQuart,
     );
   }
 
@@ -86,117 +99,162 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final l10n = AppLocalizations.of(context)!;
     final pages = _pages(l10n);
     final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: ResponsiveUtils.pagePadding(context).copyWith(
-                  top: AppDimensions.spacingSm,
-                  bottom: 0,
-                ),
-                child: TextButton(
-                  onPressed: _onSkip,
-                  child: Text(l10n.skip),
-                ),
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      body: Stack(
+        children: [
+          // Background Gradient Blobs
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 800),
+            top: -100,
+            right: _currentPage % 2 == 0 ? -100 : 0,
+            child: Container(
+              width: 400,
+              height: 400,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: pages[_currentPage].color.withValues(alpha: 0.05),
               ),
             ),
-            Expanded(
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: pages.length,
-                onPageChanged: (index) => setState(() => _currentPage = index),
-                itemBuilder: (context, index) {
-                  final page = pages[index];
-                  return Padding(
-                    padding: ResponsiveUtils.pagePadding(context),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 160,
-                          height: 160,
-                          decoration: BoxDecoration(
-                            color: page.color.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            page.icon,
-                            size: 72,
-                            color: page.color,
-                          ),
+          ),
+          SafeArea(
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: TextButton(
+                      onPressed: _onSkip,
+                      child: Text(
+                        l10n.skip,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 16,
+                          color: AppColors.textSecondary,
                         ),
-                        const SizedBox(height: AppDimensions.spacing3xl),
-                        Text(
-                          page.title,
-                          style: textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: AppDimensions.spacingLg),
-                        Text(
-                          page.description,
-                          style: textTheme.bodyLarge?.copyWith(
-                            color: AppColors.textSecondary,
-                            height: 1.5,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: ResponsiveUtils.pagePadding(context).copyWith(
-                bottom: AppDimensions.spacingXl,
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(pages.length, (index) {
-                      final isActive = index == _currentPage;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        margin: const EdgeInsets.symmetric(
-                          horizontal: AppDimensions.spacingXs,
-                        ),
-                        width: isActive ? 24 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: isActive
-                              ? AppColors.primary
-                              : AppColors.divider,
-                          borderRadius:
-                              BorderRadius.circular(AppDimensions.radiusFull),
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: pages.length,
+                    onPageChanged: (index) => setState(() => _currentPage = index),
+                    physics: const BouncingScrollPhysics(),
+                    itemBuilder: (context, index) {
+                      final page = pages[index];
+                      return Padding(
+                        padding: ResponsiveUtils.pagePadding(context),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            TweenAnimationBuilder<double>(
+                              duration: const Duration(milliseconds: 600),
+                              tween: Tween(begin: 0.8, end: 1.0),
+                              curve: Curves.easeOutBack,
+                              builder: (context, value, child) {
+                                return Transform.scale(
+                                  scale: value,
+                                  child: child,
+                                );
+                              },
+                              child: Container(
+                                width: 220,
+                                height: 220,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [
+                                      page.color.withValues(alpha: 0.1),
+                                      page.secondaryColor.withValues(alpha: 0.05),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(AppDimensions.radiusXl),
+                                ),
+                                child: Center(
+                                  child: Icon(
+                                    page.icon,
+                                    size: 100,
+                                    color: page.color,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: AppDimensions.spacing4xl),
+                            Text(
+                              page.title,
+                              style: textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -1,
+                                color: AppColors.textPrimary,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppDimensions.spacingLg),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text(
+                                page.description,
+                                style: textTheme.bodyLarge?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  height: 1.6,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
                         ),
                       );
-                    }),
+                    },
                   ),
-                  const SizedBox(height: AppDimensions.spacingXxl),
-                  if (_isLastPage)
-                    GradientButton(
-                      label: l10n.getStarted,
-                      onPressed: () => _onNext(pages.length),
-                      icon: Icons.arrow_forward_rounded,
-                    )
-                  else
-                    PrimaryButton(
-                      label: l10n.next,
-                      onPressed: () => _onNext(pages.length),
-                      icon: Icons.arrow_forward_rounded,
-                    ),
-                ],
-              ),
+                ),
+                Padding(
+                  padding: ResponsiveUtils.pagePadding(context).copyWith(
+                    bottom: AppDimensions.spacingXl,
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(pages.length, (index) {
+                          final isActive = index == _currentPage;
+                          return AnimatedContainer(
+                            duration: const Duration(milliseconds: 400),
+                            margin: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                            ),
+                            width: isActive ? 32 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: isActive
+                                  ? AppColors.primary
+                                  : AppColors.divider,
+                              borderRadius:
+                                  BorderRadius.circular(AppDimensions.radiusFull),
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: AppDimensions.spacing3xl),
+                      PrimaryButton(
+                        label: _isLastPage ? l10n.getStarted : l10n.next,
+                        onPressed: () => _onNext(pages.length),
+                        icon: Icons.arrow_forward_rounded,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,20 +1,26 @@
 import 'dart:convert';
-
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/network/error_handler.dart';
 import '../../../core/network/failures.dart';
 import '../../../core/services/storage_service.dart';
 import '../../../core/providers/storage_providers.dart';
 import '../models/user_model.dart';
 
-/// Authentication repository handling login, register, and session.
+/// Authentication repository handling login, register, and session via Firebase.
 class AuthRepository {
-  AuthRepository(this._apiClient, this._storage);
+  AuthRepository(this._apiClient, this._storage)
+      : _auth = FirebaseAuth.instance,
+        _googleSignIn = GoogleSignIn();
 
   final ApiClient _apiClient;
   final StorageService _storage;
+  final FirebaseAuth _auth;
+  final GoogleSignIn _googleSignIn;
 
   Future<UserModel> login({
     required String email,
@@ -22,22 +28,45 @@ class AuthRepository {
     bool rememberMe = false,
   }) async {
     try {
-      final response = await _apiClient.post<Map<String, dynamic>>(
-        '/auth/login',
-        data: {'email': email, 'password': password},
-      );
-      return _saveSession(response.data!, rememberMe: rememberMe);
-    } catch (_) {
-      // Mock login for frontend development without backend
-      final user = UserModel(
-        id: 'demo-user',
+      final credential = await _auth.signInWithEmailAndPassword(
         email: email,
-        fullName: email.split('@').first,
-        isPremium: false,
+        password: password,
       );
-      await _storage.setSecureString(AppConstants.tokenKey, 'demo-token');
-      await _storage.setString(AppConstants.userKey, jsonEncode(user.toJson()));
-      return user;
+      final idToken = await credential.user?.getIdToken();
+      
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/auth/firebase-login',
+        data: {'firebaseToken': idToken},
+      );
+      
+      return _saveSession(response.data!['data'], rememberMe: rememberMe);
+    } catch (e) {
+      throw ErrorHandler.handle(e);
+    }
+  }
+
+  Future<UserModel> googleSignIn() async {
+    try {
+      final googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) throw const UnknownFailure('Google Sign In cancelled');
+      
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+      
+      final userCredential = await _auth.signInWithCredential(credential);
+      final idToken = await userCredential.user?.getIdToken();
+      
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/auth/firebase-login',
+        data: {'firebaseToken': idToken},
+      );
+      
+      return _saveSession(response.data!['data']);
+    } catch (e) {
+      throw ErrorHandler.handle(e);
     }
   }
 
@@ -47,24 +76,21 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final response = await _apiClient.post<Map<String, dynamic>>(
-        '/auth/register',
-        data: {
-          'full_name': fullName,
-          'email': email,
-          'password': password,
-        },
-      );
-      return _saveSession(response.data!);
-    } catch (_) {
-      final user = UserModel(
-        id: 'demo-user',
+      final credential = await _auth.createUserWithEmailAndPassword(
         email: email,
-        fullName: fullName,
+        password: password,
       );
-      await _storage.setSecureString(AppConstants.tokenKey, 'demo-token');
-      await _storage.setString(AppConstants.userKey, jsonEncode(user.toJson()));
-      return user;
+      await credential.user?.updateDisplayName(fullName);
+      final idToken = await credential.user?.getIdToken();
+      
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        '/auth/firebase-login',
+        data: {'firebaseToken': idToken},
+      );
+      
+      return _saveSession(response.data!['data']);
+    } catch (e) {
+      throw ErrorHandler.handle(e);
     }
   }
 
@@ -72,38 +98,26 @@ class AuthRepository {
     try {
       await _apiClient.post<void>('/auth/forgot-password', data: {'email': email});
     } catch (_) {
-      // Mock success for frontend
+      // Fallback to Firebase if backend endpoint fails
+      await _auth.sendPasswordResetEmail(email: email);
     }
   }
 
   Future<void> verifyOtp(String email, String otp) async {
-    try {
-      await _apiClient.post<void>(
-        '/auth/verify-otp',
-        data: {'email': email, 'otp': otp},
-      );
-    } catch (_) {
-      if (otp.length != AppConstants.otpLength) {
-        throw const ValidationFailure('Invalid OTP');
-      }
-    }
+    await _apiClient.post<void>(
+      '/auth/verify-otp',
+      data: {'email': email, 'otp': otp},
+    );
   }
 
   Future<void> resetPassword(String email, String password) async {
-    try {
-      await _apiClient.post<void>(
-        '/auth/reset-password',
-        data: {'email': email, 'password': password},
-      );
-    } catch (_) {
-      // Mock success
-    }
+    await _apiClient.post<void>(
+      '/auth/reset-password',
+      data: {'email': email, 'password': password},
+    );
   }
 
   Future<UserModel?> getCurrentUser() async {
-    final token = await _storage.getSecureString(AppConstants.tokenKey);
-    if (token == null) return null;
-
     final userJson = _storage.getString(AppConstants.userKey);
     if (userJson != null) {
       return UserModel.fromJson(jsonDecode(userJson) as Map<String, dynamic>);
@@ -118,6 +132,8 @@ class AuthRepository {
       _storage.setBool(AppConstants.onboardingKey, true);
 
   Future<void> logout() async {
+    await _auth.signOut();
+    await _googleSignIn.signOut();
     await _storage.deleteSecureString(AppConstants.tokenKey);
     await _storage.deleteSecureString(AppConstants.refreshTokenKey);
     await _storage.remove(AppConstants.userKey);
@@ -155,24 +171,28 @@ class AuthState {
   const AuthState({
     this.user,
     this.isLoading = false,
+    this.isInitialCheck = true,
     this.isAuthenticated = false,
     this.onboardingCompleted = false,
   });
 
   final UserModel? user;
   final bool isLoading;
+  final bool isInitialCheck;
   final bool isAuthenticated;
   final bool onboardingCompleted;
 
   AuthState copyWith({
     UserModel? user,
     bool? isLoading,
+    bool? isInitialCheck,
     bool? isAuthenticated,
     bool? onboardingCompleted,
   }) {
     return AuthState(
       user: user ?? this.user,
       isLoading: isLoading ?? this.isLoading,
+      isInitialCheck: isInitialCheck ?? this.isInitialCheck,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
@@ -188,43 +208,78 @@ class AuthNotifier extends StateNotifier<AuthState> {
   final AuthRepository _repository;
 
   Future<void> checkAuthStatus() async {
-    state = state.copyWith(isLoading: true);
-    final onboarding = await _repository.isOnboardingCompleted();
-    final user = await _repository.getCurrentUser();
-    state = AuthState(
-      user: user,
-      isAuthenticated: user != null,
-      onboardingCompleted: onboarding,
-      isLoading: false,
-    );
+    try {
+      final onboarding = await _repository.isOnboardingCompleted();
+      final user = await _repository.getCurrentUser();
+      state = AuthState(
+        user: user,
+        isAuthenticated: user != null,
+        onboardingCompleted: onboarding,
+        isInitialCheck: false,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isInitialCheck: false, isLoading: false);
+    }
   }
 
   Future<void> login(String email, String password, {bool rememberMe = false}) async {
-    state = state.copyWith(isLoading: true);
-    final user = await _repository.login(
-      email: email,
-      password: password,
-      rememberMe: rememberMe,
-    );
-    state = AuthState(
-      user: user,
-      isAuthenticated: true,
-      onboardingCompleted: state.onboardingCompleted,
-    );
+    try {
+      state = state.copyWith(isLoading: true);
+      final user = await _repository.login(
+        email: email,
+        password: password,
+        rememberMe: rememberMe,
+      );
+      state = AuthState(
+        user: user,
+        isAuthenticated: true,
+        onboardingCompleted: state.onboardingCompleted,
+        isInitialCheck: false,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false);
+      rethrow;
+    }
+  }
+
+  Future<void> googleSignIn() async {
+    try {
+      state = state.copyWith(isLoading: true);
+      final user = await _repository.googleSignIn();
+      state = AuthState(
+        user: user,
+        isAuthenticated: true,
+        onboardingCompleted: state.onboardingCompleted,
+        isInitialCheck: false,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false);
+      rethrow;
+    }
   }
 
   Future<void> register(String fullName, String email, String password) async {
-    state = state.copyWith(isLoading: true);
-    final user = await _repository.register(
-      fullName: fullName,
-      email: email,
-      password: password,
-    );
-    state = AuthState(
-      user: user,
-      isAuthenticated: true,
-      onboardingCompleted: state.onboardingCompleted,
-    );
+    try {
+      state = state.copyWith(isLoading: true);
+      final user = await _repository.register(
+        fullName: fullName,
+        email: email,
+        password: password,
+      );
+      state = AuthState(
+        user: user,
+        isAuthenticated: true,
+        onboardingCompleted: state.onboardingCompleted,
+        isInitialCheck: false,
+        isLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false);
+      rethrow;
+    }
   }
 
   Future<void> completeOnboarding() async {
@@ -234,7 +289,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     await _repository.logout();
-    state = const AuthState(onboardingCompleted: true);
+    state = const AuthState(
+      onboardingCompleted: true,
+      isInitialCheck: false,
+      isLoading: false,
+    );
   }
 }
 

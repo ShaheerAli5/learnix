@@ -9,39 +9,12 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
 import '../../models/planner_model.dart';
+import '../../providers/planner_provider.dart';
 
-final _mockTasks = [
-  PlannerTaskModel(
-    id: '1',
-    title: 'Review Biology Chapter 3',
-    dueDate: DateTime(2026, 6, 30),
-    subject: 'Biology',
-    durationMinutes: 45,
-  ),
-  PlannerTaskModel(
-    id: '2',
-    title: 'Complete Chemistry Quiz',
-    dueDate: DateTime(2026, 6, 30),
-    subject: 'Chemistry',
-    durationMinutes: 30,
-  ),
-  PlannerTaskModel(
-    id: '3',
-    title: 'Flashcard review — Spanish',
-    dueDate: DateTime(2026, 6, 30),
-    subject: 'Language',
-    durationMinutes: 20,
-    isCompleted: true,
-  ),
-  PlannerTaskModel(
-    id: '4',
-    title: 'Read research paper',
-    dueDate: DateTime(2026, 7, 1),
-    subject: 'CS',
-    durationMinutes: 60,
-  ),
-];
+import '../../../../core/widgets/feedback_widgets.dart';
 
 /// Study planner with calendar, tasks, pomodoro, and stats.
 class PlannerScreen extends ConsumerStatefulWidget {
@@ -54,7 +27,6 @@ class PlannerScreen extends ConsumerStatefulWidget {
 class _PlannerScreenState extends ConsumerState<PlannerScreen> {
   DateTime _selectedDate = DateTime.now();
   DateTime _focusedMonth = DateTime.now();
-  late List<PlannerTaskModel> _tasks = List.of(_mockTasks);
 
   int _pomodoroSeconds = 25 * 60;
   bool _isRunning = false;
@@ -68,6 +40,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
   }
 
   void _toggleTimer() {
+    final l10n = AppLocalizations.of(context)!;
     if (_isRunning) {
       _pomodoroTimer?.cancel();
       setState(() => _isRunning = false);
@@ -82,6 +55,13 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
           _isBreak = !_isBreak;
           _pomodoroSeconds = _isBreak ? 5 * 60 : 25 * 60;
         });
+        if (mounted) {
+          FeedbackManager.showSuccess(
+            context,
+            title: _isBreak ? 'Focus Session Done!' : 'Break Over!',
+            message: _isBreak ? 'Time for a short break.' : 'Ready to focus again?',
+          );
+        }
         return;
       }
       if (mounted) setState(() => _pomodoroSeconds--);
@@ -98,19 +78,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
   }
 
   void _toggleTask(String id) {
-    setState(() {
-      _tasks = _tasks
-          .map((t) => t.id == id ? t.copyWith(isCompleted: !t.isCompleted) : t)
-          .toList();
-    });
-  }
-
-  List<PlannerTaskModel> get _todayTasks {
-    final today = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
-    return _tasks.where((t) {
-      final due = DateTime(t.dueDate.year, t.dueDate.month, t.dueDate.day);
-      return due == today;
-    }).toList();
+    ref.read(plannerProvider.notifier).toggleTask(id);
   }
 
   String _formatTime(int seconds) {
@@ -122,6 +90,8 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final tasksAsync = ref.watch(plannerProvider);
+    final statsAsync = ref.watch(plannerStatsProvider);
 
     return Scaffold(
       appBar: LearnixAppBar(title: l10n.planner),
@@ -151,27 +121,42 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   ),
             ),
             const SizedBox(height: AppDimensions.spacingMd),
-            if (_todayTasks.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: AppDimensions.spacingLg),
-                child: Text(
-                  l10n.emptyStateSubtitle,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.textSecondary,
+            tasksAsync.when(
+              data: (tasks) {
+                final today = DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day);
+                final todayTasks = tasks.where((t) {
+                  final due = DateTime(t.dueDate.year, t.dueDate.month, t.dueDate.day);
+                  return due == today;
+                }).toList();
+
+                if (todayTasks.isEmpty) {
+                  return EmptyState(
+                    icon: Icons.task_outlined,
+                    title: 'No Tasks',
+                    message: 'No tasks planned for this day.',
+                    actionLabel: 'Add Task',
+                    onAction: () {},
+                  );
+                }
+
+                return Column(
+                  children: todayTasks.map(
+                    (task) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppDimensions.spacingSm),
+                      child: _TaskTile(
+                        task: task,
+                        onToggle: () => _toggleTask(task.id),
                       ),
-                  textAlign: TextAlign.center,
-                ),
-              )
-            else
-              ..._todayTasks.map(
-                (task) => Padding(
-                  padding: const EdgeInsets.only(bottom: AppDimensions.spacingSm),
-                  child: _TaskTile(
-                    task: task,
-                    onToggle: () => _toggleTask(task.id),
-                  ),
-                ),
+                    ),
+                  ).toList(),
+                );
+              },
+              loading: () => const SkeletonLoader(itemCount: 2),
+              error: (error, stack) => ErrorState(
+                message: error.toString(),
+                onRetry: () => ref.read(plannerProvider.notifier).fetchTasks(),
               ),
+            ),
             const SizedBox(height: AppDimensions.spacingXl),
             Text(
               l10n.pomodoroTimer,
@@ -225,48 +210,59 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
                   ),
             ),
             const SizedBox(height: AppDimensions.spacingMd),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    label: 'Study streak',
-                    value: '12 days',
-                    icon: Icons.local_fire_department,
-                    color: AppColors.warning,
+            statsAsync.when(
+              data: (stats) => Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Study streak',
+                          value: '${stats['streak'] ?? 0} days',
+                          icon: Icons.local_fire_department,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingMd),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Hours this week',
+                          value: '${stats['weeklyHours'] ?? 0}h',
+                          icon: Icons.schedule,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: AppDimensions.spacingMd),
-                Expanded(
-                  child: _StatCard(
-                    label: 'Hours this week',
-                    value: '8.5h',
-                    icon: Icons.schedule,
-                    color: AppColors.primary,
+                  const SizedBox(height: AppDimensions.spacingMd),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Tasks done',
+                          value: '${stats['completedTasks'] ?? 0}/${stats['totalTasks'] ?? 0}',
+                          icon: Icons.task_alt,
+                          color: AppColors.success,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingMd),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Focus sessions',
+                          value: '${stats['focusSessions'] ?? 0}',
+                          icon: Icons.psychology_outlined,
+                          color: AppColors.secondary,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingMd),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    label: 'Tasks done',
-                    value: '${_tasks.where((t) => t.isCompleted).length}/${_tasks.length}',
-                    icon: Icons.task_alt,
-                    color: AppColors.success,
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spacingMd),
-                Expanded(
-                  child: _StatCard(
-                    label: 'Focus sessions',
-                    value: '6',
-                    icon: Icons.psychology_outlined,
-                    color: AppColors.secondary,
-                  ),
-                ),
-              ],
+                ],
+              ),
+              loading: () => const SkeletonLoader(itemCount: 2),
+              error: (error, stack) => ErrorState(
+                message: error.toString(),
+                onRetry: () => ref.refresh(plannerStatsProvider),
+              ),
             ),
           ],
         ),
@@ -274,6 +270,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> {
     );
   }
 }
+
 
 class _CalendarWidget extends StatelessWidget {
   const _CalendarWidget({

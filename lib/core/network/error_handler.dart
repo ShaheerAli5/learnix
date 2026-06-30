@@ -41,9 +41,18 @@ class ErrorHandler {
   }
 
   static String _extractMessage(dynamic data) {
-    if (data is Map && data['message'] is String) {
-      return data['message'] as String;
+    if (data is Map) {
+      if (data['message'] is String) {
+        return data['message'] as String;
+      }
+      if (data['errors'] is List && (data['errors'] as List).isNotEmpty) {
+        final firstError = (data['errors'] as List).first;
+        if (firstError is Map && firstError['message'] is String) {
+          return firstError['message'] as String;
+        }
+        return firstError.toString();
+      }
     }
-    return 'Something went wrong';
+    return 'Something went wrong. Please try again.';
   }
 }

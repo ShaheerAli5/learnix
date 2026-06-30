@@ -1,90 +1,59 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
+import '../../../core/network/api_client.dart';
 import '../models/chat_model.dart';
 
-/// Chat repository with mock data for frontend development.
+/// Chat repository using Learnix API.
 class ChatRepository {
-  ChatRepository([Uuid? uuid]) : _uuid = uuid ?? const Uuid();
+  ChatRepository(this._apiClient);
 
-  final Uuid _uuid;
-  final List<ChatModel> _chats = [
-    ChatModel(
-      id: '1',
-      title: 'Calculus Help',
-      updatedAt: DateTime.now().subtract(const Duration(hours: 1)),
-      isPinned: true,
-      preview: 'Explain derivatives...',
-    ),
-    ChatModel(
-      id: '2',
-      title: 'History Essay',
-      updatedAt: DateTime.now().subtract(const Duration(days: 1)),
-      preview: 'World War II causes...',
-    ),
-  ];
-
-  final Map<String, List<ChatMessageModel>> _messages = {
-    '1': [
-      ChatMessageModel(
-        id: 'm1',
-        content: 'Can you explain derivatives?',
-        isUser: true,
-        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      ),
-      ChatMessageModel(
-        id: 'm2',
-        content:
-            'A **derivative** measures how a function changes as its input changes.\n\nFor `f(x) = x²`, the derivative is `f\'(x) = 2x`.',
-        isUser: false,
-        createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-      ),
-    ],
-  };
+  final ApiClient _apiClient;
 
   Future<List<ChatModel>> getChats() async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    return List.from(_chats)..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    final response = await _apiClient.get<Map<String, dynamic>>('/chat');
+    final data = response.data!['data'] as List;
+    return data.map((e) => ChatModel.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<List<ChatMessageModel>> getMessages(String chatId) async {
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    return List.from(_messages[chatId] ?? []);
+    final response = await _apiClient.get<Map<String, dynamic>>('/chat/$chatId');
+    final data = response.data!['data']['messages'] as List;
+    return data.map((e) => ChatMessageModel.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<ChatModel> createChat(String title) async {
-    final chat = ChatModel(
-      id: _uuid.v4(),
-      title: title,
-      updatedAt: DateTime.now(),
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '/chat',
+      data: {'title': title},
     );
-    _chats.insert(0, chat);
-    _messages[chat.id] = [];
-    return chat;
+    return ChatModel.fromJson(response.data!['data'] as Map<String, dynamic>);
   }
 
   Future<ChatMessageModel> sendMessage(String chatId, String content) async {
-    final userMsg = ChatMessageModel(
-      id: _uuid.v4(),
-      content: content,
-      isUser: true,
-      createdAt: DateTime.now(),
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '/chat/$chatId/message',
+      data: {'content': content},
     );
-    _messages.putIfAbsent(chatId, () => []).add(userMsg);
+    // Backend returns both user and assistant message, we return the assistant one
+    return ChatMessageModel.fromJson(response.data!['data']['assistantMessage'] as Map<String, dynamic>);
+  }
 
-    final aiMsg = ChatMessageModel(
-      id: _uuid.v4(),
-      content:
-          'Here is a helpful response about **$content**. Connect to the backend API for real AI responses.',
-      isUser: false,
-      createdAt: DateTime.now(),
-    );
-    _messages[chatId]!.add(aiMsg);
-    return aiMsg;
+  Future<void> deleteChat(String id) async {
+    await _apiClient.delete<void>('/chat/$id');
+  }
+
+  Future<void> pinChat(String id) async {
+    await _apiClient.put<void>('/chat/$id/pin');
+  }
+
+  Future<void> unpinChat(String id) async {
+    await _apiClient.put<void>('/chat/$id/unpin');
   }
 }
 
-final chatRepositoryProvider = Provider<ChatRepository>((ref) => ChatRepository());
+final chatRepositoryProvider = Provider<ChatRepository>((ref) {
+  return ChatRepository(ref.watch(apiClientProvider));
+});
 
 final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
   return ref.watch(chatRepositoryProvider).getChats();

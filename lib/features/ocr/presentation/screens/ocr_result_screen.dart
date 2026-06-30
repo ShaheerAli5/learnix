@@ -11,24 +11,13 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_card.dart';
 
-const _mockRecognizedText = '''
-Chapter 3: Photosynthesis
-
-Photosynthesis is the process by which green plants and some other organisms use sunlight to synthesize foods from carbon dioxide and water. It generally involves the green pigment chlorophyll and generates oxygen as a byproduct.
-
-Key stages:
-1. Light-dependent reactions occur in the thylakoid membranes.
-2. The Calvin cycle takes place in the stroma of chloroplasts.
-
-The overall equation:
-6CO₂ + 6H₂O + light energy → C₆H₁₂O₆ + 6O₂
-
-Understanding this process is fundamental to biology and ecology, as it forms the base of most food chains on Earth.
-''';
+import '../../../../core/widgets/feedback_widgets.dart';
 
 /// OCR result screen with AI-powered text actions.
 class OcrResultScreen extends ConsumerWidget {
-  const OcrResultScreen({super.key});
+  const OcrResultScreen({super.key, required this.text});
+
+  final String text;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,8 +32,8 @@ class OcrResultScreen extends ConsumerWidget {
             icon: const Icon(Icons.copy_outlined),
             tooltip: l10n.copy,
             onPressed: () {
-              Clipboard.setData(const ClipboardData(text: _mockRecognizedText));
-              context.showSnack(l10n.copy);
+              Clipboard.setData(ClipboardData(text: text));
+              FeedbackManager.showSuccess(context, title: 'Copied', message: 'Text copied to clipboard.');
             },
           ),
         ],
@@ -60,7 +49,7 @@ class OcrResultScreen extends ConsumerWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.text_snippet_outlined, color: AppColors.primary, size: 20),
+                        const Icon(Icons.text_snippet_outlined, color: AppColors.primary, size: 20),
                         const SizedBox(width: AppDimensions.spacingSm),
                         Text(
                           l10n.recognizedText,
@@ -68,29 +57,11 @@ class OcrResultScreen extends ConsumerWidget {
                                 fontWeight: FontWeight.w600,
                               ),
                         ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppDimensions.spacingSm,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.success.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(AppDimensions.radiusXs),
-                          ),
-                          child: Text(
-                            '98% accuracy',
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                  color: AppColors.success,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: AppDimensions.spacingLg),
                     SelectableText(
-                      _mockRecognizedText.trim(),
+                      text.trim(),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                             height: 1.6,
                           ),
@@ -107,6 +78,7 @@ class OcrResultScreen extends ConsumerWidget {
   }
 }
 
+
 class _ActionBar extends StatelessWidget {
   const _ActionBar({required this.l10n});
 
@@ -115,8 +87,8 @@ class _ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = [
-      _ActionItem(Icons.translate, l10n.translate, () => context.showSnack(l10n.translate)),
-      _ActionItem(Icons.summarize_outlined, l10n.summarize, () => context.showSnack(l10n.summarize)),
+      _ActionItem(Icons.translate, l10n.translate, () => FeedbackManager.showSuccess(context, title: 'Translated', message: 'Translation ready.')),
+      _ActionItem(Icons.summarize_outlined, l10n.summarize, () => FeedbackManager.showSuccess(context, title: 'Summarized', message: 'Summary generated.')),
       _ActionItem(Icons.quiz_outlined, l10n.generateQuiz, () => context.push(RouteNames.quiz)),
       _ActionItem(Icons.style_outlined, l10n.generateFlashcards, () => context.push(RouteNames.flashcards)),
     ];

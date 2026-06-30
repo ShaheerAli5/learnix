@@ -13,21 +13,21 @@ import '../../../../core/widgets/primary_button.dart';
 
 /// Quiz results with score summary and review actions.
 class QuizResultScreen extends ConsumerWidget {
-  const QuizResultScreen({super.key});
+  const QuizResultScreen({
+    super.key,
+    required this.score,
+    required this.total,
+  });
 
-  int _score(BuildContext context) {
-    final extra = GoRouterState.of(context).extra;
-    if (extra is int) return extra;
-    return 4;
-  }
+  final int score;
+  final int total;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final score = _score(context);
-    const total = 5;
-    final percentage = (score / total * 100).round();
+    final percentage = total > 0 ? (score / total * 100).round() : 0;
     final passed = percentage >= 60;
+
 
     return Scaffold(
       appBar: LearnixAppBar(title: l10n.quiz, showBack: true),

@@ -29,5 +29,6 @@ abstract final class RouteNames {
   static const profile = '/profile';
   static const editProfile = '/profile/edit';
   static const settings = '/settings';
+  static const about = '/about';
   static const subscription = '/subscription';
 }

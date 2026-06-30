@@ -8,8 +8,8 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../authentication/providers/auth_provider.dart';
 
 /// Edit profile form screen.
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -51,8 +51,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     if (mounted) {
       setState(() => _isSaving = false);
-      context.showSnack(AppLocalizations.of(context)!.save);
-      context.pop();
+      FeedbackManager.showSuccess(
+        context,
+        title: 'Profile Updated',
+        message: 'Your profile changes have been saved.',
+        onConfirm: () => context.pop(),
+      );
     }
   }
 

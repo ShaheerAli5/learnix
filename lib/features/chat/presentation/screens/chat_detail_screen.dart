@@ -14,7 +14,7 @@ import '../../../../core/widgets/state_widgets.dart';
 import '../../models/chat_model.dart';
 import '../../repositories/chat_repository.dart';
 
-/// Chat conversation screen with markdown AI responses and message input.
+/// Premium Chat conversation screen with refined UI and smooth interactions.
 class ChatDetailScreen extends ConsumerStatefulWidget {
   const ChatDetailScreen({super.key, required this.chatId});
 
@@ -43,8 +43,8 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       if (!_scrollController.hasClients) return;
       _scrollController.animateTo(
         _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutQuart,
       );
     });
   }
@@ -73,7 +73,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     const chunkSize = 4;
     for (var i = 0; i < fullText.length; i += chunkSize) {
       if (!mounted) return;
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       setState(() {
         _streamingContent = fullText.substring(
           0,
@@ -126,7 +126,17 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     final messagesAsync = ref.watch(chatMessagesProvider(widget.chatId));
 
     return Scaffold(
-      appBar: LearnixAppBar(title: l10n.aiChat, showBack: true),
+      appBar: LearnixAppBar(
+        title: l10n.aiChat, 
+        showBack: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.more_vert_rounded),
+            onPressed: () {},
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
@@ -141,9 +151,9 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     _streamingMessageId == null &&
                     !_isSending) {
                   return EmptyStateWidget(
-                    title: l10n.emptyStateTitle,
-                    subtitle: l10n.typeMessage,
-                    icon: Icons.smart_toy_outlined,
+                    title: 'How can I help you today?',
+                    subtitle: 'Ask me anything about your courses or notes',
+                    icon: Icons.auto_awesome_rounded,
                   );
                 }
 
@@ -152,6 +162,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
 
                 return ListView.builder(
                   controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
                   padding: const EdgeInsets.symmetric(
                     vertical: AppDimensions.spacingMd,
                   ),
@@ -225,105 +236,132 @@ class _ChatInputBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppDimensions.spacingMd,
-          AppDimensions.spacingSm,
-          AppDimensions.spacingMd,
-          AppDimensions.spacingMd,
-        ),
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.dividerDark
-                  : AppColors.divider,
-            ),
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        AppDimensions.spacingMd,
+        AppDimensions.spacingSm,
+        AppDimensions.spacingMd,
+        MediaQuery.of(context).padding.bottom + AppDimensions.spacingMd,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceDark : Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusXl)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, -4),
           ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _InputIconButton(
-              icon: Icons.mic_outlined,
-              tooltip: l10n.voiceInput,
-              onTap: () {},
-            ),
-            _InputIconButton(
-              icon: Icons.image_outlined,
-              tooltip: l10n.uploadImage,
-              onTap: () {},
-            ),
-            _InputIconButton(
-              icon: Icons.picture_as_pdf_outlined,
-              tooltip: l10n.uploadPdf,
-              onTap: () {},
-            ),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                maxLines: 4,
-                minLines: 1,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => onSend(),
-                decoration: InputDecoration(
-                  hintText: hint,
-                  filled: true,
-                  fillColor: Theme.of(context).cardTheme.color,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: AppDimensions.spacingMd,
-                    vertical: AppDimensions.spacingSm,
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _ActionIcon(icon: Icons.mic_rounded, onTap: () {}),
+              _ActionIcon(icon: Icons.image_rounded, onTap: () {}),
+              _ActionIcon(icon: Icons.attach_file_rounded, onTap: () {}),
+              const Spacer(),
+              const Text(
+                'GPT-4o',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.darkBackground : AppColors.background,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                    border: Border.all(
+                      color: isDark ? AppColors.dividerDark : AppColors.divider,
+                      width: 1,
+                    ),
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
-                    borderSide: BorderSide.none,
+                  child: TextField(
+                    controller: controller,
+                    maxLines: 5,
+                    minLines: 1,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSend(),
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      hintStyle: const TextStyle(color: AppColors.textSecondary),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppDimensions.spacingSm),
-            IconButton.filled(
-              onPressed: isSending ? null : onSend,
-              icon: isSending
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
+              const SizedBox(width: 12),
+              GestureDetector(
+                onTap: isSending ? null : onSend,
+                child: Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGradient,
+                    borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
                       ),
-                    )
-                  : const Icon(Icons.send),
-            ),
-          ],
-        ),
+                    ],
+                  ),
+                  child: Center(
+                    child: isSending
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.arrow_upward_rounded, color: Colors.white, size: 24),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
 
-class _InputIconButton extends StatelessWidget {
-  const _InputIconButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-  });
-
+class _ActionIcon extends StatelessWidget {
+  const _ActionIcon({required this.icon, required this.onTap});
   final IconData icon;
-  final String tooltip;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return IconButton(
+      icon: Icon(icon, color: AppColors.textSecondary, size: 20),
       onPressed: onTap,
-      tooltip: tooltip,
-      icon: Icon(icon, color: AppColors.textSecondary),
       visualDensity: VisualDensity.compact,
+      splashRadius: 20,
     );
   }
 }

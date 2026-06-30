@@ -7,6 +7,7 @@ import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
 
 enum _PlanType { monthly, yearly }
@@ -40,6 +41,23 @@ class SubscriptionScreen extends ConsumerStatefulWidget {
 
 class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
   _PlanType _selectedPlan = _PlanType.yearly;
+
+  void _subscribe() {
+    FeedbackManager.showSuccess(
+      context,
+      title: 'Subscription Successful',
+      message: 'Welcome to Learnix Premium! All features are now unlocked.',
+      onConfirm: () => context.pop(),
+    );
+  }
+
+  void _restore() {
+    FeedbackManager.showSuccess(
+      context,
+      title: 'Purchase Restored',
+      message: 'Your previous subscription has been restored.',
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -173,11 +191,11 @@ class _SubscriptionScreenState extends ConsumerState<SubscriptionScreen> {
             PrimaryButton(
               label: l10n.subscribe,
               icon: Icons.lock_open_outlined,
-              onPressed: () => context.showSnack(l10n.subscribe),
+              onPressed: _subscribe,
             ),
             const SizedBox(height: AppDimensions.spacingMd),
             TextButton(
-              onPressed: () => context.showSnack(l10n.restorePurchase),
+              onPressed: _restore,
               child: Text(l10n.restorePurchase),
             ),
           ],

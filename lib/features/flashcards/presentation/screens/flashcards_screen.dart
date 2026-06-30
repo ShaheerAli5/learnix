@@ -10,139 +10,96 @@ import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/primary_button.dart';
+import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/widgets/shimmer_widgets.dart';
+import '../../providers/flashcard_provider.dart';
+import '../../models/flashcard_model.dart';
 
-class _FlashcardDeck {
-  const _FlashcardDeck({
-    required this.id,
-    required this.title,
-    required this.cardCount,
-    required this.color,
-    required this.icon,
-  });
-
-  final String id;
-  final String title;
-  final int cardCount;
-  final Color color;
-  final IconData icon;
-}
-
-const _mockDecks = [
-  _FlashcardDeck(
-    id: 'bio',
-    title: 'Biology — Cell Structure',
-    cardCount: 24,
-    color: AppColors.success,
-    icon: Icons.biotech_outlined,
-  ),
-  _FlashcardDeck(
-    id: 'chem',
-    title: 'Organic Chemistry',
-    cardCount: 18,
-    color: AppColors.secondary,
-    icon: Icons.science_outlined,
-  ),
-  _FlashcardDeck(
-    id: 'spanish',
-    title: 'Spanish Vocabulary',
-    cardCount: 42,
-    color: AppColors.warning,
-    icon: Icons.translate_outlined,
-  ),
-  _FlashcardDeck(
-    id: 'history',
-    title: 'World History Facts',
-    cardCount: 30,
-    color: AppColors.error,
-    icon: Icons.history_edu_outlined,
-  ),
-];
-
-/// Flashcard deck list with shuffle and study mode.
-class FlashcardsScreen extends ConsumerStatefulWidget {
+/// Flashcard list with study mode.
+class FlashcardsScreen extends ConsumerWidget {
   const FlashcardsScreen({super.key});
 
   @override
-  ConsumerState<FlashcardsScreen> createState() => _FlashcardsScreenState();
-}
-
-class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
-  late List<_FlashcardDeck> _decks = List.of(_mockDecks);
-  String? _selectedDeckId;
-
-  void _shuffleDecks() {
-    setState(() {
-      _decks = List.of(_decks)..shuffle();
-    });
-    context.showSnack(AppLocalizations.of(context)!.shuffle);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final flashcardsAsync = ref.watch(flashcardsProvider);
 
     return Scaffold(
       appBar: LearnixAppBar(
         title: l10n.flashcards,
         showBack: true,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.shuffle),
-            tooltip: l10n.shuffle,
-            onPressed: _shuffleDecks,
-          ),
-        ],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppDimensions.spacingLg),
-        itemCount: _decks.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.spacingMd),
-        itemBuilder: (context, index) {
-          final deck = _decks[index];
-          final isSelected = _selectedDeckId == deck.id;
+      body: flashcardsAsync.when(
+        data: (flashcards) {
+          if (flashcards.isEmpty) {
+            return EmptyState(
+              icon: Icons.style_outlined,
+              title: 'No Flashcards Yet',
+              message: 'Start by creating your first study flashcard.',
+              actionLabel: 'Create Flashcard',
+              onAction: () {
+                // TODO: Navigate to create flashcard screen
+              },
+            );
+          }
 
-          return AppCard(
-            onTap: () => setState(() => _selectedDeckId = deck.id),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: deck.color.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
-                  ),
-                  child: Icon(deck.icon, color: deck.color),
-                ),
-                const SizedBox(width: AppDimensions.spacingMd),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        deck.title,
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppDimensions.spacingLg),
+            itemCount: flashcards.length,
+            separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.spacingMd),
+            itemBuilder: (context, index) {
+              final flashcard = flashcards[index];
+
+              return AppCard(
+                onTap: () => context.push(RouteNames.flashcardStudy),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusSm),
                       ),
-                      const SizedBox(height: AppDimensions.spacingXs),
-                      Text(
-                        '${deck.cardCount} cards',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
+                      child: const Icon(Icons.style_outlined, color: AppColors.primary),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingMd),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            flashcard.front,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: AppDimensions.spacingXs),
+                          Text(
+                            flashcard.back,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                  ],
                 ),
-                if (isSelected)
-                  Icon(Icons.check_circle, color: deck.color)
-                else
-                  Icon(Icons.chevron_right, color: AppColors.textSecondary),
-              ],
-            ),
+              );
+            },
           );
         },
+        loading: () => const SkeletonLoader(),
+        error: (error, stack) => ErrorState(
+          message: error.toString(),
+          onRetry: () => ref.refresh(flashcardsProvider),
+        ),
       ),
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -150,7 +107,7 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
           child: PrimaryButton(
             label: l10n.studyMode,
             icon: Icons.school_outlined,
-            onPressed: _selectedDeckId == null
+            onPressed: flashcardsAsync.value?.isEmpty ?? true
                 ? null
                 : () => context.push(RouteNames.flashcardStudy),
           ),
@@ -159,3 +116,4 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
     );
   }
 }
+

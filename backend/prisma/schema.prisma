@@ -1,0 +1,252 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String         @id
+  email             String         @unique
+  name              String?
+  avatarUrl         String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  isPremium         Boolean        @default(false)
+  subscriptionPlan  String         @default("free")
+
+  // Relations
+  notes             Note[]
+  folders           Folder[]
+  tags              Tag[]
+  chats             Chat[]
+  quizzes           Quiz[]
+  flashcards        Flashcard[]
+  plannerItems      PlannerItem[]
+  studySessions     StudySession[]
+  notifications     Notification[]
+  feedback          Feedback[]
+  reports           Report[]
+  achievements      UserAchievement[]
+  activityLogs      ActivityLog[]
+  settings          UserSettings?
+  statistics        UserStatistics?
+}
+
+model UserSettings {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id])
+  theme             String   @default("system")
+  language          String   @default("en")
+  notificationsEnabled Boolean @default(true)
+}
+
+model UserStatistics {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id])
+  totalStudyHours   Float    @default(0)
+  aiUsageCount      Int      @default(0)
+  quizAccuracy      Float    @default(0)
+  streak            Int      @default(0)
+  xp                Int      @default(0)
+  level             Int      @default(1)
+  flashcardsReviewed Int     @default(0)
+  notesCreated      Int      @default(0)
+}
+
+model Folder {
+  id        String   @id @default(uuid())
+  name      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  notes     Note[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Tag {
+  id        String   @id @default(uuid())
+  name      String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  notes     Note[]   @relation("NoteTags")
+  createdAt DateTime @default(now())
+
+  @@unique([name, userId])
+}
+
+model Note {
+  id          String   @id @default(uuid())
+  title       String
+  content     String
+  isPinned    Boolean  @default(false)
+  isFavorite  Boolean  @default(false)
+  colorValue  Int?
+  folderId    String?
+  folder      Folder?  @relation(fields: [folderId], references: [id])
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  tags        Tag[]    @relation("NoteTags")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Chat {
+  id        String    @id @default(uuid())
+  title     String
+  isPinned  Boolean   @default(false)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  chatId    String
+  chat      Chat     @relation(fields: [chatId], references: [id])
+  role      String   // 'user' or 'assistant'
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model Quiz {
+  id          String       @id @default(uuid())
+  title       String
+  category    String?
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  questions   Question[]
+  attempts    QuizAttempt[]
+  createdAt   DateTime     @default(now())
+}
+
+model Question {
+  id            String   @id @default(uuid())
+  quizId        String
+  quiz          Quiz     @relation(fields: [quizId], references: [id])
+  text          String
+  options       String[] // JSON array of options
+  correctAnswer String
+  explanation   String?
+}
+
+model QuizAttempt {
+  id        String   @id @default(uuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id])
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+}
+
+model Flashcard {
+  id          String   @id @default(uuid())
+  front       String
+  back        String
+  isFavorite  Boolean  @default(false)
+  isMastered  Boolean  @default(false)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model PlannerItem {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  startTime   DateTime
+  endTime     DateTime
+  isCompleted Boolean  @default(false)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model StudySession {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  startTime DateTime
+  endTime   DateTime?
+  duration  Int?     // In minutes
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Achievement {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  icon        String
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  userId        String
+  achievementId String
+  user          User        @relation(fields: [userId], references: [id])
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  earnedAt      DateTime    @default(now())
+
+  @@id([userId, achievementId])
+}
+
+model Feedback {
+  id        String   @id @default(uuid())
+  content   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id        String   @id @default(uuid())
+  type      String   // 'bug', 'content', etc.
+  content   String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  action    String
+  details   String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model PDFDocument {
+  id        String   @id @default(uuid())
+  title     String
+  url       String
+  userId    String
+  createdAt DateTime @default(now())
+}
+
+model OTPRecord {
+  id        String   @id @default(uuid())
+  email     String
+  otp       String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+

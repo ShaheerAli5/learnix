@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../constants/app_colors.dart';
 import '../constants/app_dimensions.dart';
 
-/// Styled text field with validation support.
+/// Premium styled text field with refined aesthetics and validation support.
 class AppTextField extends StatelessWidget {
   const AppTextField({
     super.key,
@@ -34,11 +35,22 @@ class AppTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label != null) ...[
-          Text(label!, style: Theme.of(context).textTheme.labelLarge),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              label!,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimary,
+                  ),
+            ),
+          ),
           const SizedBox(height: AppDimensions.spacingSm),
         ],
         TextFormField(
@@ -49,10 +61,28 @@ class AppTextField extends StatelessWidget {
           maxLines: maxLines,
           inputFormatters: inputFormatters,
           onChanged: onChanged,
+          style: const TextStyle(fontWeight: FontWeight.w500),
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: prefixIcon,
-            suffixIcon: suffixIcon,
+            prefixIcon: prefixIcon != null
+                ? IconTheme(
+                    data: IconThemeData(
+                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                    ),
+                    child: prefixIcon!,
+                  )
+                : null,
+            suffixIcon: suffixIcon != null
+                ? IconTheme(
+                    data: IconThemeData(
+                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondary,
+                    ),
+                    child: suffixIcon!,
+                  )
+                : null,
+            filled: true,
+            fillColor: isDark ? AppColors.surfaceDark : Colors.white,
+            contentPadding: const EdgeInsets.all(AppDimensions.spacingLg),
           ),
         ),
       ],

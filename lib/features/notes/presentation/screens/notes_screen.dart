@@ -11,10 +11,11 @@ import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_search_bar.dart';
 import '../../../../core/widgets/shimmer_widgets.dart';
 import '../../../../core/widgets/state_widgets.dart';
+import '../../../../core/widgets/app_card.dart';
 import '../../models/note_model.dart';
 import '../../repositories/notes_repository.dart';
 
-/// Notes library with grid/list views, search, and folder filters.
+/// Premium Notes library with modern grid/list views and folder filters.
 class NotesScreen extends ConsumerStatefulWidget {
   const NotesScreen({super.key});
 
@@ -75,6 +76,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final notesAsync = ref.watch(notesProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: LearnixAppBar(
@@ -83,23 +85,21 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
           IconButton(
             tooltip: _isGridView ? l10n.listView : l10n.gridView,
             onPressed: () => setState(() => _isGridView = !_isGridView),
-            icon: Icon(_isGridView ? Icons.view_list : Icons.grid_view),
+            icon: Icon(
+              _isGridView ? Icons.view_agenda_rounded : Icons.grid_view_rounded,
+              color: AppColors.primary,
+            ),
           ),
+          const SizedBox(width: 8),
         ],
-      ),
-      floatingActionButton: LearnixFab(
-        onPressed: () => _openEditor(),
-        label: l10n.createNote,
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppDimensions.spacingLg,
-              AppDimensions.spacingMd,
-              AppDimensions.spacingLg,
-              AppDimensions.spacingSm,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppDimensions.spacingLg,
+              vertical: AppDimensions.spacingMd,
             ),
             child: AppSearchBar(
               controller: _searchController,
@@ -120,6 +120,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
               );
             },
           ),
+          const SizedBox(height: AppDimensions.spacingMd),
           Expanded(
             child: notesAsync.when(
               loading: () => const SkeletonLoader(),
@@ -137,7 +138,7 @@ class _NotesScreenState extends ConsumerState<NotesScreen> {
                     subtitle: _query.isEmpty && _selectedFolder == 'all'
                         ? l10n.emptyStateSubtitle
                         : null,
-                    icon: Icons.note_alt_outlined,
+                    icon: Icons.note_alt_rounded,
                     actionLabel: _query.isEmpty && _selectedFolder == 'all'
                         ? l10n.createNote
                         : null,
@@ -183,13 +184,14 @@ class _FolderChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final items = ['all', ...folders];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SizedBox(
-      height: 44,
+      height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: AppDimensions.spacingLg),
         itemCount: items.length,
         separatorBuilder: (_, __) => const SizedBox(width: AppDimensions.spacingSm),
@@ -198,14 +200,25 @@ class _FolderChips extends StatelessWidget {
           final label = value == 'all' ? allLabel : value;
           final isSelected = selected == value;
 
-          return FilterChip(
+          return ChoiceChip(
             label: Text(label),
             selected: isSelected,
-            avatar: value == 'all'
-                ? const Icon(Icons.folder_outlined, size: 18)
-                : null,
             onSelected: (_) => onSelected(value),
-            tooltip: l10n.folders,
+            selectedColor: AppColors.primary,
+            labelStyle: TextStyle(
+              color: isSelected ? Colors.white : (isDark ? Colors.white : AppColors.textPrimary),
+              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              fontSize: 13,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+              side: BorderSide(
+                color: isSelected ? Colors.transparent : (isDark ? AppColors.dividerDark : AppColors.divider),
+              ),
+            ),
+            showCheckmark: false,
+            backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
           );
         },
       ),
@@ -222,17 +235,18 @@ class _NotesGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GridView.builder(
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.spacingLg,
         AppDimensions.spacingMd,
         AppDimensions.spacingLg,
-        AppDimensions.spacing3xl + AppDimensions.fabSize,
+        140,
       ),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         crossAxisSpacing: AppDimensions.spacingMd,
         mainAxisSpacing: AppDimensions.spacingMd,
-        childAspectRatio: 0.85,
+        childAspectRatio: 0.8,
       ),
       itemCount: notes.length,
       itemBuilder: (context, index) => _NoteCard(
@@ -251,15 +265,15 @@ class _NotesList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
+    return ListView.builder(
+      physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         AppDimensions.spacingLg,
         AppDimensions.spacingMd,
         AppDimensions.spacingLg,
-        AppDimensions.spacing3xl + AppDimensions.fabSize,
+        140,
       ),
       itemCount: notes.length,
-      separatorBuilder: (_, __) => const SizedBox(height: AppDimensions.spacingSm),
       itemBuilder: (context, index) => _NoteListTile(
         note: notes[index],
         onTap: () => onTap(notes[index]),
@@ -276,52 +290,73 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (note.labelColor != null)
-              Container(height: 6, color: note.labelColor),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(AppDimensions.spacingMd),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _NoteIndicators(note: note),
-                    const SizedBox(height: AppDimensions.spacingSm),
-                    Text(
-                      note.title,
-                      maxLines: 2,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return AppCard(
+      onTap: onTap,
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 8,
+            decoration: BoxDecoration(
+              color: note.labelColor ?? AppColors.primary,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(AppDimensions.radiusLg)),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacingLg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _NoteIndicators(note: note),
+                      Text(
+                        DateFormat.MMMd().format(note.updatedAt),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppDimensions.spacingMd),
+                  Text(
+                    note.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: Text(
+                      note.content,
+                      maxLines: 4,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            height: 1.4,
+                            fontWeight: FontWeight.w500,
                           ),
                     ),
-                    const SizedBox(height: AppDimensions.spacingXs),
-                    Expanded(
-                      child: Text(
-                        note.content,
-                        maxLines: 4,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                      ),
-                    ),
-                    if (note.tags.isNotEmpty) ...[
-                      const SizedBox(height: AppDimensions.spacingSm),
-                      _NoteTags(tags: note.tags),
-                    ],
+                  ),
+                  if (note.tags.isNotEmpty) ...[
+                    const SizedBox(height: AppDimensions.spacingMd),
+                    _NoteTags(tags: note.tags),
                   ],
-                ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -336,55 +371,84 @@ class _NoteListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateLabel = DateFormat.MMMd().format(note.updatedAt);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppDimensions.spacingLg,
-          vertical: AppDimensions.spacingXs,
-        ),
-        leading: Container(
-          width: 4,
-          height: 48,
-          decoration: BoxDecoration(
-            color: note.labelColor ?? AppColors.primary,
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXs),
-          ),
-        ),
-        title: Row(
-          children: [
-            Expanded(
-              child: Text(
-                note.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-            _NoteIndicators(note: note, compact: true),
-          ],
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              note.content,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (note.tags.isNotEmpty) ...[
-              const SizedBox(height: AppDimensions.spacingXs),
-              _NoteTags(tags: note.tags),
-            ],
-          ],
-        ),
-        trailing: Text(
-          dateLabel,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppDimensions.spacingMd),
+      child: AppCard(
         onTap: onTap,
+        padding: const EdgeInsets.all(AppDimensions.spacingLg),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: (note.labelColor ?? AppColors.primary).withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(AppDimensions.radiusMd),
+              ),
+              child: Icon(
+                Icons.note_alt_rounded,
+                color: note.labelColor ?? AppColors.primary,
+                size: 24,
+              ),
+            ),
+            const SizedBox(width: AppDimensions.spacingLg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          note.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      _NoteIndicators(note: note, compact: true),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note.content,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  if (note.tags.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    _NoteTags(tags: note.tags),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: AppDimensions.spacingMd),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  dateLabel,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                const Icon(Icons.arrow_forward_ios_rounded, size: 12, color: AppColors.textSecondary),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -398,28 +462,21 @@ class _NoteIndicators extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final icons = <Widget>[];
 
     if (note.isPinned) {
-      icons.add(Tooltip(
-        message: l10n.pinNote,
-        child: Icon(
-          Icons.push_pin,
-          size: compact ? 14 : 16,
-          color: AppColors.primary,
-        ),
+      icons.add(Icon(
+        Icons.push_pin_rounded,
+        size: compact ? 12 : 14,
+        color: AppColors.primary,
       ));
     }
     if (note.isFavorite) {
       if (icons.isNotEmpty) icons.add(const SizedBox(width: 4));
-      icons.add(Tooltip(
-        message: l10n.favorite,
-        child: Icon(
-          Icons.favorite,
-          size: compact ? 14 : 16,
-          color: AppColors.warning,
-        ),
+      icons.add(Icon(
+        Icons.favorite_rounded,
+        size: compact ? 12 : 14,
+        color: AppColors.warning,
       ));
     }
 
@@ -437,23 +494,25 @@ class _NoteTags extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Wrap(
-      spacing: AppDimensions.spacingXs,
-      runSpacing: AppDimensions.spacingXs,
-      children: tags.take(3).map((tag) {
+      spacing: 6,
+      runSpacing: 4,
+      children: tags.take(2).map((tag) {
         return Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.spacingSm,
-            vertical: 2,
+            horizontal: 8,
+            vertical: 4,
           ),
           decoration: BoxDecoration(
-            color: AppColors.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(AppDimensions.radiusXs),
+            color: AppColors.primary.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
           ),
           child: Text(
-            tag,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: AppColors.primary,
-                ),
+            '#$tag',
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontWeight: FontWeight.w800,
+              fontSize: 10,
+            ),
           ),
         );
       }).toList(),

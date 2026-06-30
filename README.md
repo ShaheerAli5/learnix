@@ -38,7 +38,8 @@ flutter run
 
 - **Package name:** `com.learnix.app`
 - **API base URL:** `lib/core/constants/app_constants.dart`
-- **Mock API:** Enabled by default in `AppConfig` for frontend development
+- **Backend:** Node.js + Express + Prisma + PostgreSQL
+
 
 ## Tech Stack
 

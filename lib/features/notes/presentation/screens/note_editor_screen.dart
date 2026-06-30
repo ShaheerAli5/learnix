@@ -9,10 +9,8 @@ import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/dialogs.dart';
+import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/primary_button.dart';
-import '../../../../core/widgets/shimmer_widgets.dart';
-import '../../models/note_model.dart';
-import '../../repositories/notes_repository.dart';
 
 /// Create or edit a note with title, content, tags, and color label.
 class NoteEditorScreen extends ConsumerStatefulWidget {
@@ -63,7 +61,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       if (!mounted) return;
 
       if (note == null) {
-        AppSnackBar.show(context, AppLocalizations.of(context)!.somethingWentWrong, isError: true);
+        FeedbackManager.showError(context, title: 'Note not found');
         context.pop();
         return;
       }
@@ -97,7 +95,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
     final l10n = AppLocalizations.of(context)!;
     if (_titleController.text.trim().isEmpty) {
-      AppSnackBar.show(context, l10n.emptyStateTitle, isError: true);
+      FeedbackManager.showError(context, title: 'Title Required', message: 'Please enter a title for your note.');
       return;
     }
 
@@ -105,7 +103,7 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
 
     try {
       final note = NoteModel(
-        id: widget.noteId ?? const Uuid().v4(),
+        id: widget.noteId ?? '',
         title: _titleController.text.trim(),
         content: _contentController.text.trim(),
         updatedAt: DateTime.now(),
@@ -119,15 +117,44 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
       ref.invalidate(notesProvider);
 
       if (!mounted) return;
-      AppSnackBar.show(context, l10n.success);
-      context.pop();
-    } catch (_) {
+      FeedbackManager.showSuccess(
+        context,
+        title: _isEditing ? 'Note Updated' : 'Note Created',
+        message: 'Your note has been saved successfully.',
+        onConfirm: () => context.pop(),
+      );
+    } catch (e) {
       if (mounted) {
-        AppSnackBar.show(context, l10n.somethingWentWrong, isError: true);
+        FeedbackManager.showError(context, title: 'Save Failed', message: e.toString());
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _delete() async {
+    FeedbackManager.showWarning(
+      context,
+      title: 'Delete Note?',
+      message: 'Are you sure you want to delete this note?',
+      confirmLabel: 'Delete',
+      onConfirm: () async {
+        try {
+          await ref.read(notesRepositoryProvider).deleteNote(widget.noteId!);
+          ref.invalidate(notesProvider);
+          if (mounted) {
+            FeedbackManager.showSuccess(
+              context,
+              title: 'Note Deleted',
+              message: 'Your note has been deleted.',
+              onConfirm: () => context.pop(),
+            );
+          }
+        } catch (e) {
+          if (mounted) FeedbackManager.showError(context, title: 'Error', message: e.toString());
+        }
+      },
+    );
   }
 
   @override
@@ -149,6 +176,12 @@ class _NoteEditorScreenState extends ConsumerState<NoteEditorScreen> {
         title: _isEditing ? l10n.edit : l10n.createNote,
         showBack: true,
         actions: [
+          if (_isEditing)
+            IconButton(
+              tooltip: l10n.deleteNote,
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.error),
+            ),
           IconButton(
             tooltip: l10n.pinNote,
             onPressed: () => setState(() => _isPinned = !_isPinned),

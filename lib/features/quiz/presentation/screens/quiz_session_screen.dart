@@ -9,45 +9,17 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routes/route_names.dart';
 import '../../../../core/widgets/app_bar_widget.dart';
+import '../../../../core/widgets/state_widgets.dart';
 import '../../models/quiz_model.dart';
+import '../../providers/quiz_provider.dart';
 
-const _mockQuestions = [
-  QuizQuestionModel(
-    id: 'q1',
-    question: 'Which organelle is primarily responsible for photosynthesis?',
-    options: ['Mitochondria', 'Chloroplast', 'Nucleus', 'Ribosome'],
-    correctIndex: 1,
-    explanation: 'Chloroplasts contain chlorophyll and carry out photosynthesis.',
-  ),
-  QuizQuestionModel(
-    id: 'q2',
-    question: 'What is the primary product of the light-dependent reactions?',
-    options: ['Glucose', 'ATP and NADPH', 'CO₂', 'Oxygen only'],
-    correctIndex: 1,
-  ),
-  QuizQuestionModel(
-    id: 'q3',
-    question: 'During which phase does carbon fixation occur?',
-    options: ['Light reactions', 'Calvin cycle', 'Glycolysis', 'Krebs cycle'],
-    correctIndex: 1,
-  ),
-  QuizQuestionModel(
-    id: 'q4',
-    question: 'Which pigment absorbs light most effectively in plants?',
-    options: ['Carotene', 'Chlorophyll a', 'Xanthophyll', 'Anthocyanin'],
-    correctIndex: 1,
-  ),
-  QuizQuestionModel(
-    id: 'q5',
-    question: 'What gas is released as a byproduct of photosynthesis?',
-    options: ['Carbon dioxide', 'Nitrogen', 'Oxygen', 'Hydrogen'],
-    correctIndex: 2,
-  ),
-];
+import '../../../../core/widgets/feedback_widgets.dart';
 
 /// Active quiz session with timer and multiple choice.
 class QuizSessionScreen extends ConsumerStatefulWidget {
-  const QuizSessionScreen({super.key});
+  const QuizSessionScreen({super.key, required this.categoryId});
+
+  final String categoryId;
 
   @override
   ConsumerState<QuizSessionScreen> createState() => _QuizSessionScreenState();
@@ -59,9 +31,6 @@ class _QuizSessionScreenState extends ConsumerState<QuizSessionScreen> {
   int _score = 0;
   int _secondsRemaining = 30;
   Timer? _timer;
-
-  QuizQuestionModel get _question => _mockQuestions[_currentIndex];
-  double get _progress => (_currentIndex + 1) / _mockQuestions.length;
 
   @override
   void initState() {
@@ -81,28 +50,37 @@ class _QuizSessionScreenState extends ConsumerState<QuizSessionScreen> {
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_secondsRemaining <= 0) {
         timer.cancel();
-        _nextQuestion();
+        _nextQuestion([]); // This will be handled in build with actual questions
         return;
       }
       if (mounted) setState(() => _secondsRemaining--);
     });
   }
 
-  void _selectOption(int index) {
+  void _selectOption(int index, QuizQuestionModel question, List<QuizQuestionModel> questions) {
     if (_selectedIndex != null) return;
     setState(() {
       _selectedIndex = index;
-      if (index == _question.correctIndex) _score++;
+      if (index == question.correctIndex) _score++;
     });
     Future<void>.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) _nextQuestion();
+      if (mounted) _nextQuestion(questions);
     });
   }
 
-  void _nextQuestion() {
-    if (_currentIndex >= _mockQuestions.length - 1) {
+  void _nextQuestion(List<QuizQuestionModel> questions) {
+    if (questions.isEmpty) return;
+    if (_currentIndex >= questions.length - 1) {
       _timer?.cancel();
-      context.push(RouteNames.quizResult, extra: _score);
+      FeedbackManager.showSuccess(
+        context,
+        title: 'Quiz Finished!',
+        message: 'You have completed the quiz. View your results now.',
+        onConfirm: () => context.push(
+          RouteNames.quizResult,
+          extra: {'score': _score, 'total': questions.length},
+        ),
+      );
       return;
     }
     setState(() {
@@ -115,6 +93,7 @@ class _QuizSessionScreenState extends ConsumerState<QuizSessionScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final questionsAsync = ref.watch(quizQuestionsProvider(widget.categoryId));
 
     return Scaffold(
       appBar: LearnixAppBar(
@@ -129,69 +108,90 @@ class _QuizSessionScreenState extends ConsumerState<QuizSessionScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+      body: questionsAsync.when(
+        data: (questions) {
+          if (questions.isEmpty) {
+            return const EmptyState(
+              icon: Icons.quiz_outlined,
+              title: 'No Questions',
+              message: 'This quiz has no questions available.',
+            );
+          }
+
+          final question = questions[_currentIndex];
+          final progress = (_currentIndex + 1) / questions.length;
+
+          return Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacingLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Row(
+                  children: [
+                    Text(
+                      '${l10n.question} ${_currentIndex + 1} ${l10n.ofText} ${questions.length}',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      l10n.timeRemaining,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppDimensions.spacingSm),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 6,
+                    backgroundColor: AppColors.divider,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(height: AppDimensions.spacingXxl),
                 Text(
-                  '${l10n.question} ${_currentIndex + 1} ${l10n.ofText} ${_mockQuestions.length}',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.textSecondary,
+                  question.question,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
                       ),
                 ),
-                const Spacer(),
-                Text(
-                  l10n.timeRemaining,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
+                const SizedBox(height: AppDimensions.spacingXl),
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: question.options.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppDimensions.spacingMd),
+                    itemBuilder: (context, index) {
+                      return _OptionTile(
+                        label: question.options[index],
+                        index: index,
+                        selectedIndex: _selectedIndex,
+                        correctIndex: question.correctIndex,
+                        onTap: () => _selectOption(index, question, questions),
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: AppDimensions.spacingSm),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(AppDimensions.radiusFull),
-              child: LinearProgressIndicator(
-                value: _progress,
-                minHeight: 6,
-                backgroundColor: AppColors.divider,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXxl),
-            Text(
-              _question.question,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                  ),
-            ),
-            const SizedBox(height: AppDimensions.spacingXl),
-            Expanded(
-              child: ListView.separated(
-                itemCount: _question.options.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(height: AppDimensions.spacingMd),
-                itemBuilder: (context, index) {
-                  return _OptionTile(
-                    label: _question.options[index],
-                    index: index,
-                    selectedIndex: _selectedIndex,
-                    correctIndex: _question.correctIndex,
-                    onTap: () => _selectOption(index),
-                  );
-                },
-              ),
-            ),
-          ],
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stack) => ErrorState(
+          message: error.toString(),
+          onRetry: () => ref.refresh(quizQuestionsProvider(widget.categoryId)),
         ),
       ),
     );
   }
 }
+
 
 class _TimerBadge extends StatelessWidget {
   const _TimerBadge({required this.seconds});

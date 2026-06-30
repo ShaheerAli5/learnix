@@ -57,10 +57,11 @@ class TokenInterceptor extends Interceptor {
 
 /// Handles 401 responses and token refresh.
 class RefreshTokenInterceptor extends Interceptor {
-  RefreshTokenInterceptor(this._storage, this._dio);
+  RefreshTokenInterceptor(this._storage, this._dio, {this.onLogout});
 
   final StorageService _storage;
   final Dio _dio;
+  final VoidCallback? onLogout;
 
   @override
   Future<void> onError(
@@ -74,6 +75,7 @@ class RefreshTokenInterceptor extends Interceptor {
     final refreshToken =
         await _storage.getSecureString(AppConstants.refreshTokenKey);
     if (refreshToken == null) {
+      onLogout?.call();
       return handler.next(err);
     }
 
@@ -92,6 +94,7 @@ class RefreshTokenInterceptor extends Interceptor {
     } catch (_) {
       await _storage.deleteSecureString(AppConstants.tokenKey);
       await _storage.deleteSecureString(AppConstants.refreshTokenKey);
+      onLogout?.call();
     }
 
     handler.next(err);
@@ -134,7 +137,7 @@ class RetryInterceptor extends Interceptor {
 
 /// Central HTTP client configured with interceptors.
 class ApiClient {
-  ApiClient(this._config, this._storage) {
+  ApiClient(this._config, this._storage, {VoidCallback? onLogout}) {
     _dio = Dio(
       BaseOptions(
         baseUrl: _config.baseUrl,
@@ -151,7 +154,7 @@ class ApiClient {
       _dio.interceptors.add(LoggingInterceptor());
     }
     _dio.interceptors.add(TokenInterceptor(_storage));
-    _dio.interceptors.add(RefreshTokenInterceptor(_storage, _dio));
+    _dio.interceptors.add(RefreshTokenInterceptor(_storage, _dio, onLogout: onLogout));
     _dio.interceptors.add(RetryInterceptor());
   }
 
@@ -207,10 +210,13 @@ class ApiClient {
 
 final appConfigProvider = Provider<AppConfig>((ref) => const AppConfig());
 
+final forceLogoutProvider = StateProvider<bool>((ref) => false);
+
 final apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(
     ref.watch(appConfigProvider),
     ref.watch(storageServiceProvider),
+    onLogout: () => ref.read(forceLogoutProvider.notifier).state = true,
   );
 });
 

@@ -30,7 +30,7 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
         imageQuality: 85,
       );
       if (file != null && mounted) {
-        context.push(RouteNames.scannerPreview);
+        context.push(RouteNames.scannerPreview, extra: file.path);
       }
     } catch (_) {
       if (mounted) {
@@ -42,8 +42,11 @@ class _ScannerScreenState extends ConsumerState<ScannerScreen> {
   }
 
   void _capturePlaceholder() {
-    context.push(RouteNames.scannerPreview);
+    // In a real app, this would use camera package to take a picture.
+    // For now, we'll just use a placeholder path or simulate it.
+    context.push(RouteNames.scannerPreview, extra: 'placeholder_path');
   }
+
 
   @override
   Widget build(BuildContext context) {

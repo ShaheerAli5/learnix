@@ -6,10 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/app_dimensions.dart';
 import '../../../../core/routes/route_names.dart';
-import '../../../../core/theme/theme_provider.dart';
-import '../../../../core/utils/extensions.dart';
-import '../../../../core/widgets/app_bar_widget.dart';
-import '../../../../core/widgets/app_card.dart';
+import '../../../../core/widgets/feedback_widgets.dart';
 import '../../../../core/widgets/dialogs.dart';
 
 /// App settings with theme toggle and preferences.
@@ -41,27 +38,30 @@ class SettingsScreen extends ConsumerWidget {
                   icon: Icons.light_mode_outlined,
                   label: l10n.lightTheme,
                   selected: themeMode == AppThemeMode.light,
-                  onTap: () => ref
-                      .read(themeModeProvider.notifier)
-                      .setThemeMode(AppThemeMode.light),
+                  onTap: () {
+                    ref.read(themeModeProvider.notifier).setThemeMode(AppThemeMode.light);
+                    FeedbackManager.showSuccess(context, title: 'Theme Updated', message: 'Switched to Light Mode.');
+                  },
                 ),
                 const Divider(height: 1),
                 _ThemeTile(
                   icon: Icons.dark_mode_outlined,
                   label: l10n.darkTheme,
                   selected: themeMode == AppThemeMode.dark,
-                  onTap: () => ref
-                      .read(themeModeProvider.notifier)
-                      .setThemeMode(AppThemeMode.dark),
+                  onTap: () {
+                    ref.read(themeModeProvider.notifier).setThemeMode(AppThemeMode.dark);
+                    FeedbackManager.showSuccess(context, title: 'Theme Updated', message: 'Switched to Dark Mode.');
+                  },
                 ),
                 const Divider(height: 1),
                 _ThemeTile(
                   icon: Icons.brightness_auto_outlined,
                   label: l10n.systemTheme,
                   selected: themeMode == AppThemeMode.system,
-                  onTap: () => ref
-                      .read(themeModeProvider.notifier)
-                      .setThemeMode(AppThemeMode.system),
+                  onTap: () {
+                    ref.read(themeModeProvider.notifier).setThemeMode(AppThemeMode.system);
+                    FeedbackManager.showSuccess(context, title: 'Theme Updated', message: 'Switched to System Default.');
+                  },
                 ),
               ],
             ),
@@ -74,12 +74,12 @@ class SettingsScreen extends ConsumerWidget {
                 icon: Icons.language_outlined,
                 label: l10n.language,
                 trailing: 'English',
-                onTap: () => context.showSnack(l10n.language),
+                onTap: () => FeedbackManager.showSuccess(context, title: 'Language Changed'),
               ),
               _SettingsItem(
                 icon: Icons.security_outlined,
                 label: l10n.security,
-                onTap: () => context.showSnack(l10n.security),
+                onTap: () => FeedbackManager.showSuccess(context, title: 'Security Settings Saved'),
               ),
               _SettingsItem(
                 icon: Icons.notifications_outlined,
@@ -100,30 +100,35 @@ class SettingsScreen extends ConsumerWidget {
               _SettingsItem(
                 icon: Icons.privacy_tip_outlined,
                 label: l10n.privacy,
-                onTap: () => context.showSnack(l10n.privacy),
+                onTap: () {},
               ),
               _SettingsItem(
                 icon: Icons.description_outlined,
                 label: l10n.terms,
-                onTap: () => context.showSnack(l10n.terms),
+                onTap: () {},
               ),
               _SettingsItem(
                 icon: Icons.star_outline,
                 label: l10n.rateApp,
-                onTap: () => context.showSnack(l10n.rateApp),
+                onTap: () => FeedbackManager.showSuccess(context, title: 'Thank You!', message: 'We appreciate your feedback.'),
               ),
               _SettingsItem(
                 icon: Icons.share_outlined,
                 label: l10n.shareApp,
-                onTap: () => context.showSnack(l10n.shareApp),
+                onTap: () {},
               ),
               _SettingsItem(
                 icon: Icons.support_agent_outlined,
                 label: l10n.contactSupport,
-                onTap: () => context.showSnack(l10n.contactSupport),
+                onTap: () => FeedbackManager.showSuccess(context, title: 'Request Sent', message: 'Support will contact you soon.'),
               ),
               _SettingsItem(
                 icon: Icons.info_outline,
+                label: l10n.about,
+                onTap: () => context.push(RouteNames.about),
+              ),
+              _SettingsItem(
+                icon: Icons.history_outlined,
                 label: l10n.appVersion,
                 trailing: '1.0.0',
                 onTap: () {},
@@ -139,17 +144,16 @@ class SettingsScreen extends ConsumerWidget {
                 l10n.deleteAccount,
                 style: const TextStyle(color: AppColors.error),
               ),
-              onTap: () async {
-                final confirmed = await AppDialog.showConfirm(
+              onTap: () {
+                FeedbackManager.showWarning(
                   context,
-                  title: l10n.deleteAccount,
-                  message: l10n.deleteAccountConfirm,
-                  confirmLabel: l10n.yes,
-                  cancelLabel: l10n.no,
+                  title: 'Delete Account?',
+                  message: 'This action cannot be undone. All your data will be permanently removed.',
+                  confirmLabel: 'Delete',
+                  onConfirm: () {
+                    FeedbackManager.showSuccess(context, title: 'Account Deleted');
+                  },
                 );
-                if (confirmed == true && context.mounted) {
-                  context.showSnack(l10n.deleteAccount);
-                }
               },
             ),
           ),

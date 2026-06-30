@@ -9,6 +9,7 @@ import 'package:learnix/core/utils/extensions.dart';
 import 'package:learnix/core/utils/responsive_utils.dart';
 import 'package:learnix/core/widgets/otp_field.dart';
 import 'package:learnix/core/widgets/primary_button.dart';
+import 'package:learnix/core/widgets/feedback_widgets.dart';
 import 'package:learnix/features/authentication/providers/auth_provider.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
@@ -33,10 +34,7 @@ class _OtpVerificationScreenState
 
   Future<void> _verify() async {
     if (_otp.isEmpty) {
-      context.showSnack(
-        AppLocalizations.of(context)!.enterOtp,
-        isError: true,
-      );
+      FeedbackManager.showError(context, title: 'OTP Required', message: 'Please enter the verification code.');
       return;
     }
 
@@ -45,15 +43,21 @@ class _OtpVerificationScreenState
     try {
       await ref.read(authRepositoryProvider).verifyOtp(widget.email, _otp);
       if (mounted) {
-        context.push(
-          '${RouteNames.resetPassword}?email=${Uri.encodeComponent(widget.email)}',
+        FeedbackManager.showSuccess(
+          context,
+          title: 'OTP Verified',
+          message: 'You can now set a new password.',
+          onConfirm: () => context.push(
+            '${RouteNames.resetPassword}?email=${Uri.encodeComponent(widget.email)}',
+          ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        context.showSnack(
-          AppLocalizations.of(context)!.somethingWentWrong,
-          isError: true,
+        FeedbackManager.showError(
+          context,
+          title: 'Verification Failed',
+          message: e.toString(),
         );
       }
     } finally {
@@ -67,14 +71,11 @@ class _OtpVerificationScreenState
     try {
       await ref.read(authRepositoryProvider).sendPasswordReset(widget.email);
       if (mounted) {
-        context.showSnack(AppLocalizations.of(context)!.sendCode);
+        FeedbackManager.showSuccess(context, title: 'Code Sent', message: 'Check your email for the new code.');
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        context.showSnack(
-          AppLocalizations.of(context)!.somethingWentWrong,
-          isError: true,
-        );
+        FeedbackManager.showError(context, title: 'Error', message: e.toString());
       }
     }
   }
@@ -107,10 +108,29 @@ class _OtpVerificationScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.mark_email_read_outlined,
-                    size: 64,
-                    color: AppColors.primary.withValues(alpha: 0.85),
+                  Center(
+                    child: Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.primary.withValues(alpha: 0.1),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: AppDimensions.spacingXl),
                   Text(

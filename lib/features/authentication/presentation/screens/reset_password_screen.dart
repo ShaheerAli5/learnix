@@ -10,6 +10,7 @@ import 'package:learnix/core/utils/responsive_utils.dart';
 import 'package:learnix/core/utils/validators.dart';
 import 'package:learnix/core/widgets/app_text_field.dart';
 import 'package:learnix/core/widgets/primary_button.dart';
+import 'package:learnix/core/widgets/feedback_widgets.dart';
 import 'package:learnix/features/authentication/providers/auth_provider.dart';
 import 'package:learnix/l10n/app_localizations.dart';
 
@@ -53,13 +54,19 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             _passwordController.text,
           );
       if (mounted) {
-        context.go(RouteNames.resetSuccess);
+        FeedbackManager.showSuccess(
+          context,
+          title: 'Password Reset',
+          message: 'Your password has been changed successfully.',
+          onConfirm: () => context.go(RouteNames.resetSuccess),
+        );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        context.showSnack(
-          AppLocalizations.of(context)!.somethingWentWrong,
-          isError: true,
+        FeedbackManager.showError(
+          context,
+          title: 'Reset Failed',
+          message: e.toString(),
         );
       }
     } finally {
@@ -97,10 +104,29 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(
-                      Icons.password_rounded,
-                      size: 64,
-                      color: AppColors.primary.withValues(alpha: 0.85),
+                    Center(
+                      child: Container(
+                        width: 80,
+                        height: 80,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.1),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AppDimensions.radiusLg),
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: AppDimensions.spacingXl),
                     Text(

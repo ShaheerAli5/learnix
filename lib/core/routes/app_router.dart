@@ -30,6 +30,7 @@ import '../../features/quiz/presentation/screens/quiz_screen.dart';
 import '../../features/quiz/presentation/screens/quiz_session_screen.dart';
 import '../../features/scanner/presentation/screens/scanner_preview_screen.dart';
 import '../../features/scanner/presentation/screens/scanner_screen.dart';
+import '../../features/settings/presentation/screens/about_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../../features/subscription/presentation/screens/subscription_screen.dart';
 import 'route_names.dart';
@@ -46,12 +47,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: RouteNames.splash,
     debugLogDiagnostics: false,
     redirect: (context, state) {
-      final isLoading = authState.isLoading;
+      final isInitial = authState.isInitialCheck;
       final isAuth = authState.isAuthenticated;
       final onboardingDone = authState.onboardingCompleted;
       final location = state.matchedLocation;
 
-      if (isLoading) {
+      if (isInitial) {
         return location == RouteNames.splash ? null : RouteNames.splash;
       }
 
@@ -70,12 +71,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         return RouteNames.onboarding;
       }
 
-      if (!isAuth && !authRoutes.contains(location)) {
-        return RouteNames.login;
-      }
-
-      if (isAuth && authRoutes.contains(location)) {
-        return RouteNames.home;
+      if (isAuth) {
+        if (authRoutes.contains(location)) {
+          return RouteNames.home;
+        }
+      } else {
+        // If not authenticated, only allow access to auth routes (except splash)
+        if (!authRoutes.contains(location) || location == RouteNames.splash) {
+          return RouteNames.login;
+        }
       }
 
       return null;
@@ -187,13 +191,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.scannerPreview,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const ScannerPreviewScreen(),
+        builder: (_, state) => ScannerPreviewScreen(
+          imagePath: state.extra as String? ?? '',
+        ),
       ),
+
       GoRoute(
         path: RouteNames.ocrResult,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const OcrResultScreen(),
+        builder: (_, state) => OcrResultScreen(
+          text: state.extra as String? ?? '',
+        ),
       ),
+
       GoRoute(
         path: RouteNames.pdfReader,
         parentNavigatorKey: _rootNavigatorKey,
@@ -209,12 +219,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.quizSession,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const QuizSessionScreen(),
+        builder: (_, state) => QuizSessionScreen(
+          categoryId: state.extra as String? ?? 'general',
+        ),
       ),
       GoRoute(
         path: RouteNames.quizResult,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const QuizResultScreen(),
+        builder: (_, state) => QuizResultScreen(
+          score: (state.extra as Map<String, dynamic>?)?['score'] as int? ?? 0,
+          total: (state.extra as Map<String, dynamic>?)?['total'] as int? ?? 0,
+        ),
       ),
       GoRoute(
         path: RouteNames.flashcards,
@@ -224,8 +239,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RouteNames.flashcardStudy,
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (_, __) => const FlashcardStudyScreen(),
+        builder: (_, state) => FlashcardStudyScreen(
+          deckId: state.extra as String?,
+        ),
       ),
+
       GoRoute(
         path: RouteNames.notifications,
         parentNavigatorKey: _rootNavigatorKey,
@@ -240,6 +258,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: RouteNames.settings,
         parentNavigatorKey: _rootNavigatorKey,
         builder: (_, __) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: RouteNames.about,
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (_, __) => const AboutScreen(),
       ),
       GoRoute(
         path: RouteNames.subscription,
